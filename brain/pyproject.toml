@@ -20,6 +20,9 @@ dependencies = [
     "msgpack>=1.0,<2",          # the RidK router speaks msgpack (course examples)
 ]
 
+[project.scripts]
+pipi = "pipi_brain.tools.start:main"   # one command: pipi offline | session | showcase
+
 [project.optional-dependencies]
 dev = [
     "pytest>=8",
