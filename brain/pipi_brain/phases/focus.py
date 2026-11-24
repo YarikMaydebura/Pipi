@@ -55,7 +55,9 @@ async def _answer_questions(ctx: PhaseContext) -> None:
         heard = await listen(ctx, silence_s=None, reprompt=False)
         if not isinstance(heard, Heard):
             continue
-        turn = await reply(ctx, heard.text, heard=heard, extra_instruction=extra)
+        turn = await reply(
+            ctx, heard.text, heard=heard, extra_instruction=extra, fallback_line="focus_fallback"
+        )
         if turn.help_term:
             ctx.log("word_help", {"term": turn.help_term, "answer": turn.say})
             memory = ctx.state.memory.add_word_help(

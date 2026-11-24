@@ -380,7 +380,7 @@ async def test_llm_and_tts_failures_use_fallbacks(
     s.tts.failures = [RuntimeError("tts down")]
     await s.run()
     assert [d["attempt"] for d in s.data("llm_error")][:2] == [1, 2]
-    assert "llm_fallback" in s.pipi_lines()
+    assert "greeting_fallback_hobby" in s.pipi_lines()  # the greeting's own fallback line
     assert s.data("tts_error")[0]["fallback"] == "captions_only"
     assert s.data("turn")[0]["audio"] is False
 
@@ -399,6 +399,31 @@ async def test_the_name_is_redacted_even_when_the_llm_never_learned_it(
     await s.run()
     assert s.ctl.state.memory.name is None  # memory is never filled by the safety net
     assert "lena" not in (s.logger.folder / "events.jsonl").read_text("utf-8").lower()
+
+
+async def test_without_the_llm_the_conversation_still_moves_on(
+    dev_config: LoadedConfig, dialogue_content: DialogueContent, tmp_path: Path
+) -> None:
+    # Live test, Nov 24 (offline session = no LLM): every answer got the same "Sorry, I drifted
+    # off... tell me a bit more?" and the greeting never ended. Each phase now has scripted
+    # fallbacks that move the conversation on (also when the network fails in a study).
+    s = make_session(
+        dev_config,
+        dialogue_content,
+        tmp_path,
+        script=["calm", "I'm Lena", "football", "a bit tired", None, "it was nice"],
+        llm=[RuntimeError("no network")] * 80,
+    )
+    await s.run()
+
+    lines = s.pipi_lines()
+    assert "llm_fallback" not in lines
+    greeting = ["greeting_fallback_hobby", "greeting_fallback_feeling", "greeting_fallback_done"]
+    assert [line for line in lines if line.startswith("greeting_fallback")] == greeting
+    assert lines.index("greeting_fallback_done") < lines.index("focus_start")
+    assert lines.index("chat_fallback_opener") < lines.index("chat_fallback")
+    assert lines.index("chat_fallback") < lines.index("chat_transition")
+    assert "CHAT" in s.phases() and "GAME_CROCODILE" in s.phases()
 
 
 async def test_every_m3_event_type_is_logged(

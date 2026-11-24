@@ -27,6 +27,7 @@ class SessionState:
     break_on_pet: bool = False  # robot unavailable: the break happens on the screen
     halted: bool = False  # emergency stop: nothing runs until resume / goto / end
     user_turns: int = 0
+    last_reply_fallback: bool = False  # the last LLM turn failed and a fixed line was used
     latencies: tuple[TurnLatency, ...] = ()
     phase_durations_s: dict[str, float] = field(default_factory=dict)
 

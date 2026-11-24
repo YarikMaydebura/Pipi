@@ -13,6 +13,21 @@ lines:
   llm_fallback:
     default: "Hmm, I lost my train of thought. Tell me a bit more?"
     calm: "Sorry, I drifted off for a second. Could you tell me a bit more?"
+  # --- Scripted fallbacks when the LLM fails (network down, offline session): they keep the
+  # structure moving instead of asking "tell me more" again and again (Nov 24 live test). ---
+  greeting_fallback_hobby:
+    default: "Nice to meet you! What do you like to do in your free time?"
+    witty: "Nice to meet you! So, what do you do when nobody makes you read?"
+  greeting_fallback_feeling:
+    default: "That sounds fun! And how do you feel about reading today?"
+  greeting_fallback_done:
+    default: "Thanks for telling me!"
+  focus_fallback:
+    default: "I can't look that up right now, sorry. Keep going, you're doing great!"
+  chat_fallback_opener:
+    default: "So, how was the reading?"
+  chat_fallback:
+    default: "Good to hear!"
   silence_reprompt:
     default: "Still there? Take your time."
     cheerful: "Still there? No rush!"

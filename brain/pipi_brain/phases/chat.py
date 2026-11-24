@@ -29,11 +29,14 @@ async def _chat(ctx: PhaseContext) -> bool:
         for field, known in (("interests", bool(memory.interests)), ("name", bool(memory.name)))
         if known and ctx.app.cues.memory_references
     ]
-    await reply(ctx, OPENER_EVENT)
-    ctx.memory_reference(referenced)
+    await reply(ctx, OPENER_EVENT, fallback_line="chat_fallback_opener")
+    if not ctx.state.last_reply_fallback:
+        ctx.memory_reference(referenced)
     for _ in range(ctx.session.chat_max_exchanges):
         heard = await listen(ctx, silence_s=ctx.app.timers.silence_reprompt_s, reprompt=True)
         if not isinstance(heard, Heard):
             return True
-        await reply(ctx, heard.text, heard=heard)
+        await reply(ctx, heard.text, heard=heard, fallback_line="chat_fallback")
+        if ctx.state.last_reply_fallback:
+            return True  # no LLM: one friendly line, then on to the games
     return True

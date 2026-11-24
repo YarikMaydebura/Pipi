@@ -142,6 +142,7 @@ async def reply(
             },
         )
     turn = result.turn
+    state.last_reply_fallback = result.fallback_used
     ctx.remember(turn.memory_updates)
     if turn.needs_clarification:
         ctx.log("clarification", {"reason": "unclear"})
