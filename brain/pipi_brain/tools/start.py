@@ -64,6 +64,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--participant", default=None, help="participant id (log folder)")
     parser.add_argument("--typed", action="store_true", help="session: type instead of talk")
     parser.add_argument("--no-camera", action="store_true", help="never use the webcam")
+    parser.add_argument(
+        "--robot",
+        choices=("fake", "real"),
+        default=None,
+        help="robot body: fake (web page) or real (Alpha Mini; RIDK_REALM in .env)",
+    )
     parser.add_argument("--build", action="store_true", help="rebuild pet + web pages first")
     parser.add_argument("--no-browser", action="store_true", help="do not open browser tabs")
     return parser.parse_args(argv)
@@ -79,8 +85,12 @@ def make_plan(args: argparse.Namespace, *, built: bool, woz_port: int, token_nee
     pet = Step([_npx(), "electron", "."], PET_DIR)
     brain = Step(_brain_command(args), REPO / "brain")
     base = f"http://127.0.0.1:{woz_port}"
-    urls = [f"{base}/fake-robot/"]
-    notes = ["Fake robot page: click it once so the browser allows sound."]
+    if args.robot == "real":
+        urls: list[str] = []
+        notes = ["Real robot: Alpha Mini on, standing, online in the portal (RIDK_REALM in .env)."]
+    else:
+        urls = [f"{base}/fake-robot/"]
+        notes = ["Fake robot page: click it once so the browser allows sound."]
     if token_needed:
         notes.append(f"WoZ panel: open {base}/woz/?token=<the WOZ_TOKEN value from .env>")
     else:
@@ -102,6 +112,8 @@ def _brain_command(args: argparse.Namespace) -> list[str]:
     command.append("--woz")  # the WoZ server also serves the fake robot page
     if args.no_camera:
         command.append("--no-camera")
+    if args.robot:
+        command += ["--robot", args.robot]
     if args.participant:
         command += ["--participant", args.participant]
     if args.persona:

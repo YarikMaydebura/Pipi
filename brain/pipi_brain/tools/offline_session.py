@@ -90,6 +90,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--participant", default="OFFLINE", help="log folder name prefix")
     parser.add_argument("--persona", default=None, help="fixed persona id: no persona question")
     parser.add_argument(
+        "--robot",
+        choices=("fake", "real"),
+        default=None,
+        help="which robot body: fake (web page) or real (Alpha Mini, RIDK_REALM in .env)",
+    )
+    parser.add_argument(
         "--no-camera",
         action="store_true",
         help="never use the webcam (the staring contest pretends), e.g. without camera consent",
@@ -110,6 +116,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             persona_id=args.persona,
             typed_input=True,
             camera=not args.no_camera,
+            robot=args.robot,
         )
         woz_factory = functools.partial(serve_woz, loaded=loaded) if args.woz else None
         print("Offline session: no LLM, babble voice. Try: /goto GAME_CROCODILE   /help")

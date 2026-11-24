@@ -67,6 +67,16 @@ def test_the_panel_is_not_opened_when_it_needs_the_token() -> None:
     assert any("WOZ_TOKEN" in note for note in plan.notes)
 
 
+def test_robot_real_uses_alpha_mini_and_needs_no_fake_robot_page() -> None:
+    plan = plan_for("offline", "--robot", "real")
+
+    assert plan.brain is not None
+    command = plan.brain.command
+    assert command[command.index("--robot") + 1] == "real"
+    assert plan.open_urls == ["http://127.0.0.1:8766/woz/"]  # no fake robot tab
+    assert any("RIDK_REALM" in note for note in plan.notes)
+
+
 def test_no_browser_option_opens_nothing() -> None:
     assert plan_for("offline", "--no-browser").open_urls == []
 

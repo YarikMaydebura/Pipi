@@ -22,7 +22,7 @@ from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager, AsyncExitStack
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from pipi_brain.bodies.alpha_mini import AlphaMiniBody, AlphaMiniSettings
 from pipi_brain.bodies.alpha_mini_moves import MoveLibrary, load_moves
@@ -82,6 +82,7 @@ class SessionAppOptions:
     persona_id: str | None = None  # set = fixed persona, no PERSONA_PICK question
     typed_input: bool = False
     camera: bool = True  # False (--no-camera): no webcam at all; the staring contest pretends
+    robot: Literal["fake", "real"] | None = None  # --robot: overrides robot.body of the config
     auto_start: bool | None = None  # None = start by itself when there is no WoZ panel
 
 
@@ -182,6 +183,9 @@ async def run_session(
                 )
             }
         )
+    if options.robot is not None:
+        robot_body = "alpha_mini" if options.robot == "real" else "fake_robot"
+        app = app.model_copy(update={"robot": app.robot.model_copy(update={"body": robot_body})})
     content = load_dialogue_content(app.dialogue)
     content.persona(app.persona.default)  # unknown persona -> ConfigError before anything starts
     reading_text = _read_reading_text(app.session.reading_text_file)

@@ -280,6 +280,25 @@ async def test_no_camera_option_never_builds_a_detector(
     assert start["cue_checklist"]["robot_camera"] == "none"
 
 
+async def test_robot_real_uses_the_alpha_mini_body(
+    dev_config: LoadedConfig, tmp_path: Path
+) -> None:
+    # dev.yaml says fake_robot; --robot real (pipi ... --robot real) switches to the Alpha Mini
+    loaded = config(dev_config, tmp_path)
+
+    await run_session(
+        loaded,
+        SessionAppOptions(participant_id="P09", typed_input=True, robot="real"),
+        deps_factory=fake_deps(["/end"]),
+        body_host_factory=lambda *_: FakeHost(),
+        emit=lambda _: None,
+    )
+
+    start = json.loads((folder(loaded) / "events.jsonl").read_text("utf-8").splitlines()[0])["data"]
+    assert start["robot_body"] == "alpha_mini"
+    assert start["cue_checklist"]["robot_body"] == "alpha_mini"
+
+
 def test_without_the_vision_packages_there_is_no_detector(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(session_app, "vision_installed", lambda: False)
     games = load_game_setup(load_config(CONFIG_DIR / "dev.yaml").app.games).config

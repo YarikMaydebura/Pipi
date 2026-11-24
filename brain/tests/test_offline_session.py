@@ -93,5 +93,6 @@ def test_offline_main_can_switch_the_camera_off(
 
     monkeypatch.setattr(offline_session, "run_session", fake_run_session)
 
-    assert main(["--config", str(dev_config.source), "--no-camera"]) == 0
+    assert main(["--config", str(dev_config.source), "--no-camera", "--robot", "real"]) == 0
     assert seen["options"].camera is False  # type: ignore[attr-defined]
+    assert seen["options"].robot == "real"  # type: ignore[attr-defined]
