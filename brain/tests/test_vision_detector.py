@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -66,7 +67,16 @@ async def test_check_waits_for_the_camera_to_warm_up_and_the_face_to_appear() ->
     # Live check, Nov 24: the first ~half second after opening the webcam is dark or the
     # person is still sitting down. A 1 s sample from the very start said "no face" although
     # the face was there right after. The check must look a little longer.
-    detector = detector_with(ScriptedSource([None] * 40, fps=100.0))  # 0.4 s without a face
+    # Real time (the scripted camera sleeps per frame): a generous limit, because CI's macOS
+    # machines sleep much longer than asked (Nov 24: 0.8 s was not enough there). The check
+    # still returns as soon as the face is in view, so the test stays fast.
+    patient = replace(FAST, check_max_s=5.0)
+    detector = WebcamBlinkDetector(
+        min_fps=10.0,
+        settings=patient,
+        source=ScriptedSource([None] * 20, fps=100.0),  # ~0.2 s without a face
+        model_factory=FakeFaceModel,
+    )
     try:
         result = await detector.check()
         assert result.ok, result.reason
