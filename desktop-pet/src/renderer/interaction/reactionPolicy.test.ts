@@ -132,6 +132,49 @@ describe('ReactionPolicy: priorities', () => {
     expect(policy.brain('idle', 300)?.steps[0]?.base?.name).toBe('dangle');
   });
 
+  it.each(['listening', 'thinking'] as const)(
+    'answers a click with a gentle poke while the brain is %s (never escalating)',
+    (activity) => {
+      const policy = new ReactionPolicy(0, { random: () => 0 });
+      policy.brain(activity, 100);
+      const first = policy.click(1000);
+      expect(first?.name).toBe('gentle:poke');
+      expect(motions(first)).toEqual(['poke']);
+      expect(first?.steps[0]?.base).toBeUndefined(); // the listen / think loop stays
+      // A double click and a burst stay gentle too (no dance that would end in idle).
+      const names = [1, 2, 3, 4, 5].map((i) => policy.click(1000 + i * 800)?.name);
+      expect(names.every((n) => n === 'gentle:poke')).toBe(true);
+    },
+  );
+
+  it('dangles while the brain listens (study FOCUS) and lands back in the listen loop', () => {
+    const policy = new ReactionPolicy(0);
+    policy.brain('listening', 100);
+    const start = policy.drag(true, 1000);
+    expect(start?.name).toBe('drag:dangle');
+    expect(start?.steps[0]?.base).toEqual({ name: 'dangle', interrupt: true });
+    // Another listening message mid-drag keeps the dangle.
+    policy.brain('thinking', 1500);
+    expect(policy.brain('listening', 1600)?.steps[0]?.base?.name).toBe('dangle');
+    const end = policy.drag(false, 3000);
+    expect(end?.steps[0]).toMatchObject({
+      base: { name: 'listen', interrupt: true },
+      motion: 'land',
+    });
+  });
+
+  it('dangles in calm mode too (study FOCUS)', () => {
+    const policy = new ReactionPolicy(0);
+    policy.setCalm(true, 0);
+    const start = policy.drag(true, 1000);
+    expect(start?.steps[0]?.base).toEqual({ name: 'dangle', interrupt: true });
+    const end = policy.drag(false, 2000);
+    expect(end?.steps[0]).toMatchObject({
+      base: { name: 'idle', interrupt: true },
+      motion: 'land',
+    });
+  });
+
   it('dangles while dragged and lands on release', () => {
     const policy = new ReactionPolicy(0);
     const start = policy.drag(true, 1000);

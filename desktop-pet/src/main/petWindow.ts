@@ -61,6 +61,10 @@ export function createPetWindow(): BrowserWindow {
     fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
+    // macOS: the pet never takes focus, so without this the FIRST click on Pipi (after the
+    // participant used any other app) only activates the window and never reaches the page:
+    // no poke, no user_click. Other platforms always pass the first click (option ignored).
+    acceptFirstMouse: true,
     webPreferences: {
       preload: PRELOAD_PATH,
       contextIsolation: true,

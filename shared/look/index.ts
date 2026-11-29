@@ -4,6 +4,7 @@
 export * from './blink';
 export * from './drawEyes';
 export * from './drawMouth';
+export * from './eyeColors';
 export * from './eyeController';
 export * from './eyeFrame';
 export * from './mouthFrame';

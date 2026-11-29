@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PALETTES } from './eyeFrame';
+import { PALETTES } from './eyeColors';
 import { callNames, canvasRecorder } from '../testing/canvasRecorder';
 import { drawMouth, type MouthContext } from './drawMouth';
 import { computeMouthFrame } from './mouthFrame';

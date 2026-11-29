@@ -2,7 +2,8 @@ import { EyeState } from '../protocol';
 import { describe, expect, it } from 'vitest';
 import { canvasRecorder } from '../testing/canvasRecorder';
 import { drawEye, withAlpha, type EyeContext } from './drawEyes';
-import { computeEyeFrame, PALETTES } from './eyeFrame';
+import { eyePaletteFor, PALETTES } from './eyeColors';
+import { computeEyeFrame } from './eyeFrame';
 
 const SIZE = 512;
 const recorder = () => canvasRecorder<EyeContext>();
@@ -23,11 +24,11 @@ describe('drawEye', () => {
     expect(calls.map((c) => c.name)).toEqual(['clearRect']);
   });
 
-  it('draws a non-smiling open eye as a teal rounded rectangle', () => {
+  it('draws a non-smiling open eye as a rounded rectangle in its state colour', () => {
     const { ctx, calls, colors } = recorder();
     drawEye(ctx, computeEyeFrame('surprised', 0), SIZE);
     expect(calls.some((c) => c.name === 'roundRect')).toBe(true);
-    expect(colors.has(PALETTES.teal.mid)).toBe(true);
+    expect(colors.has(eyePaletteFor('surprised').mid)).toBe(true);
   });
 
   it.each(['idle', 'listening'] as const)(
@@ -40,7 +41,7 @@ describe('drawEye', () => {
       const cut = calls.find((c) => c.name === 'arc' && c.args[5] === true);
       expect(cut).toBeDefined();
       expect(Number(cut?.args[1])).toBeGreaterThan(SIZE / 2); // its centre is below the eye
-      expect(colors.has(PALETTES.teal.mid)).toBe(true);
+      expect(colors.has(eyePaletteFor(state).mid)).toBe(true);
     },
   );
 
@@ -79,6 +80,18 @@ describe('drawEye', () => {
     const sleepy = recorder();
     drawEye(sleepy.ctx, computeEyeFrame('sleepy', 0), SIZE);
     expect(sleepy.calls.some((c) => c.name === 'clip')).toBe(true);
+  });
+
+  it('tints listening cyan and thinking violet, the resting face stays teal', () => {
+    const tint = (state: 'idle' | 'listening' | 'thinking') => {
+      const { ctx, colors } = recorder();
+      drawEye(ctx, computeEyeFrame(state, 0.2), SIZE);
+      return colors;
+    };
+    expect(tint('idle').has(PALETTES.teal.mid)).toBe(true);
+    expect(tint('listening').has(PALETTES.cyan.mid)).toBe(true);
+    expect(tint('listening').has(PALETTES.teal.mid)).toBe(false);
+    expect(tint('thinking').has(PALETTES.violet.mid)).toBe(true);
   });
 
   it('uses the state colours for countdown and the go signal', () => {

@@ -5,6 +5,9 @@
 // Priorities: brain > drag > click reactions > idle fidgets. Never during jump_out / jump_in.
 // Calm mode (study FOCUS phase): no fidgets, no sleep, no hover reactions; a click only gets a
 // tiny poke. Reduced motion: no spin / dance / celebrate, half as many fidgets.
+// While the brain only WAITS (listening / thinking eyes, e.g. the whole FOCUS phase) Pipi still
+// answers: a click gets a gentle poke and a drag dangles — these never replace the brain's loop
+// for good. Only speech and `deactivate: sleep` keep the body to themselves.
 import type { FaceFlash } from '../pet/PetView';
 
 /** What the brain is making Pipi do right now (PetController derives it from messages). */
@@ -201,16 +204,13 @@ export class ReactionPolicy {
     this.clicks = [...this.clicks.filter((t) => now - t < this.timing.burstWindowMs), now];
     if (this.hovering) this.hovering = { since: now, reacted: false };
     if (this.isBlocked() || this.dragging) return null;
-    if (this.activity !== 'idle') {
-      // Brain-driven speech / listening is never interrupted: only the cheeks light up.
+    if (!this.brainIsWaiting()) {
+      // Brain-driven speech (or sleep) is never interrupted: only the cheeks light up.
       return { name: 'acknowledge', steps: [{ atMs: 0, face: { cheeks: true, durationMs: 600 } }] };
     }
+    if (this.activity !== 'idle') return this.tinyPoke(now, 'gentle:poke'); // listen / think loop stays
     if (this.dozing) return this.wake(now);
-    if (this.calm) {
-      return this.react(now, 'poke', 'calm:poke', [
-        { atMs: 0, motion: 'poke', face: { eyes: 'happy', durationMs: 700 } },
-      ]);
-    }
+    if (this.calm) return this.tinyPoke(now, 'calm:poke');
     return this.escalate(now);
   }
 
@@ -234,7 +234,7 @@ export class ReactionPolicy {
     if (this.isBlocked()) return null;
     const wasDozing = this.dozing;
     this.dozing = false;
-    if (this.activity !== 'idle') return null; // the brain owns the body
+    if (!this.brainIsWaiting()) return null; // speaking / asleep: the brain owns the body
     if (active) {
       this.busy = { kind: 'drag', until: Number.POSITIVE_INFINITY };
       return {
@@ -254,7 +254,7 @@ export class ReactionPolicy {
     return this.react(now, 'land', 'drag:land', [
       {
         atMs: 0,
-        base: { name: 'idle', interrupt: true },
+        base: this.baseStep(true), // idle, or back to the brain's listen / think loop
         motion: 'land',
         face: { eyes: 'happy', mouth: 'big_smile', durationMs: 900 },
       },
@@ -279,8 +279,16 @@ export class ReactionPolicy {
     return this.activity === 'migrating' || this.activity === 'away';
   }
 
+  /** The brain is not using the body itself: idle, or only waiting (listening / thinking). */
+  private brainIsWaiting(): boolean {
+    return (
+      this.activity === 'idle' || this.activity === 'listening' || this.activity === 'thinking'
+    );
+  }
+
   /** The loop that fits the current state. */
   private baseLoop(): string {
+    if (this.dragging && this.brainIsWaiting()) return 'dangle';
     switch (this.activity) {
       case 'speaking':
         return 'talk';
@@ -291,7 +299,7 @@ export class ReactionPolicy {
       case 'asleep':
         return 'sleep';
       default:
-        return this.dragging ? 'dangle' : this.dozing ? 'sleep' : 'idle';
+        return this.dozing ? 'sleep' : 'idle';
     }
   }
 
@@ -334,6 +342,13 @@ export class ReactionPolicy {
 
   private lengthOf(steps: readonly ReactionStep[]): number {
     return Math.max(0, ...steps.map((s) => s.atMs + (s.motion ? clipMs(s.motion) : 0)));
+  }
+
+  /** A small poke with happy eyes, no escalation (calm mode, brain listening / thinking). */
+  private tinyPoke(now: number, name: string): Reaction | null {
+    return this.react(now, 'poke', name, [
+      { atMs: 0, motion: 'poke', face: { eyes: 'happy', durationMs: 700 } },
+    ]);
   }
 
   private escalate(now: number): Reaction | null {

@@ -5,9 +5,9 @@ import {
   computeEyeFrame,
   EYE_PRESETS,
   mirrorForRightEye,
-  PALETTES,
   PET_EYE_LOOKS,
 } from './eyeFrame';
+import { PALETTES } from './eyeColors';
 
 const ALL_STATES = [...EyeState.options, ...PET_EYE_LOOKS];
 

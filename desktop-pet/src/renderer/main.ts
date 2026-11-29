@@ -11,6 +11,7 @@ import {
   isDebugEnabled,
 } from './debug/debugKeys';
 import { createFallbackView } from './fallback/CssPetView';
+import { createClickBoop } from './input/clickBoop';
 import { wirePointerInput } from './input/pointerInput';
 import { InteractionController } from './interaction/interactionController';
 import {
@@ -29,7 +30,7 @@ import { createShowcaseActor } from './showcase/showcaseActor';
 import { createShowcaseLabel } from './showcase/showcaseLabel';
 
 const START_TIMEOUT_MS = 8000;
-const PET_VERSION = '0.5.0'; // sent in `hello`; bump when the pet's behaviour changes (0.5: persona cards)
+const PET_VERSION = '0.6.0'; // sent in `hello`; bump when the pet's behaviour changes (0.6: click/drag fixes, eye tints)
 const CLICK_TARGET = 'pipi'; // `user_click.target` for a click on Pipi itself
 const FALLBACK_BRAIN_URL = 'ws://127.0.0.1:8765'; // when the preload bridge is missing
 
@@ -108,12 +109,19 @@ async function boot(): Promise<void> {
   // Showcase mode plays every animation by itself: no brain, no idle fidgets in between.
   const showcase = showcaseRequested(window.location.search);
   const { client, personaCards } = connectToBrain(pet, () => reducedMotion.matches, !showcase);
+  // Instant, throttled squash on every click (never while jumping or off screen).
+  const boop = createClickBoop({
+    target: () => (pet.currentView.kind === '3d' ? canvas : fallbackRoot),
+    reducedMotion: () => reducedMotion.matches,
+  });
   const pointerHandlers = {
     onPoke: () => {
-      interaction.click();
+      // Report first: the study log must get every click, whatever the reaction does.
       if (!client.send({ type: 'user_click', target: CLICK_TARGET })) {
         console.info('[pipi] user_click not sent: no brain connection');
       }
+      if (pet.activity !== 'migrating' && pet.activity !== 'away') boop();
+      interaction.click();
     },
     onDrag: (dragging: boolean) => interaction.drag(dragging),
     onHover: (over: boolean) => interaction.hover(over),

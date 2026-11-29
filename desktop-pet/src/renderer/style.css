@@ -7,10 +7,6 @@
   --color-face: #0b1316;
   --color-shell: #e8f5ee;
   --color-amber: #ffb22e;
-  --color-green: #45f27f;
-  --color-love-light: #ffd3dc;
-  --color-love: #ff7a93;
-  --color-love-deep: #e2456a;
   --font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --duration-fast: 150ms;
   --duration-normal: 300ms;
@@ -59,6 +55,7 @@ body.is-dragging {
   width: 100%;
   height: 100%;
   display: block;
+  transform-origin: 50% 83%; /* Pipi's feet: the click "boop" squashes from the ground up */
 }
 
 .pet-canvas[hidden] {
@@ -311,6 +308,7 @@ body.is-showcase {
 .pet-fallback {
   position: absolute;
   inset: 0;
+  transform-origin: 50% 88%;
   display: grid;
   place-items: end center;
   padding-bottom: 48px;
@@ -324,7 +322,10 @@ body.is-showcase {
   --speech-level: 0;
   --gaze-x: 0px;
   --gaze-y: 0px;
+  /* Eye tint per state: set from @pipi/shared/look eyeColors.ts by fallback/CssPetView.ts. */
+  --eye-light: var(--color-eye-light);
   --eye-color: var(--color-eye);
+  --eye-deep: var(--color-eye-deep);
   --eye-height: 64px;
   --eye-scale-y: 1;
   --eye-smile: none;
@@ -359,7 +360,7 @@ body.is-showcase {
   width: 100%;
   height: 100%;
   border-radius: 18px;
-  background: linear-gradient(var(--color-eye-light), var(--eye-color) 35%, var(--color-eye-deep));
+  background: linear-gradient(var(--eye-light), var(--eye-color) 35%, var(--eye-deep));
   mask-image: var(--eye-smile);
 }
 
@@ -436,7 +437,6 @@ body.is-showcase {
 
 .fallback-face[data-state='sad'] {
   --eye-scale-y: 0.65;
-  --eye-color: #5cbcb1;
 }
 
 .fallback-face[data-state='surprised'] {
@@ -453,21 +453,6 @@ body.is-showcase {
 
 .fallback-face[data-state='off'] .fallback-eye {
   opacity: 0;
-}
-
-.fallback-face[data-state='countdown'] {
-  --eye-color: var(--color-amber);
-}
-
-.fallback-face[data-state='signal_go'] {
-  --eye-color: var(--color-green);
-}
-
-/* Pet-only look (reactions): pink "love" eyes, as assets/pipi3d/out/eyes/love.png */
-.fallback-face[data-state='love'] {
-  --color-eye-light: var(--color-love-light);
-  --eye-color: var(--color-love);
-  --color-eye-deep: var(--color-love-deep);
 }
 
 /* Motions */

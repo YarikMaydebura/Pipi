@@ -1,9 +1,10 @@
 // Pure eye model: turns an EyeState plus time into plain numbers that the drawer paints.
 // No DOM, no three.js, so every state can be unit-tested.
 //
-// Style: Pipi's eyes are glowing warm-teal rounded rectangles with a white highlight, shown on
-// a dark face screen. One square image describes ONE eye; see drawEyes.ts for the layout.
+// Style: Pipi's eyes are glowing rounded rectangles (warm teal at rest, tinted per state in
+// eyeColors.ts) with a white highlight, shown on a dark face screen. One square image describes ONE eye; see drawEyes.ts for the layout.
 import type { EyeState } from '../protocol';
+import { eyePaletteFor, PALETTES, type EyePalette } from './eyeColors';
 
 /**
  * Eye looks only the pet uses for its own reactions (not part of the protocol `EyeState`):
@@ -13,13 +14,6 @@ export const PET_EYE_LOOKS = ['love'] as const;
 export type PetEyeLook = (typeof PET_EYE_LOOKS)[number];
 /** Everything the eyes can show: a protocol state or a pet-only look. */
 export type EyeLook = EyeState | PetEyeLook;
-
-/** Colours of the glowing eye, from top (light) to bottom (deep). */
-export interface EyePalette {
-  readonly light: string;
-  readonly mid: string;
-  readonly deep: string;
-}
 
 export type EyeShape = 'pill' | 'arc' | 'heart' | 'off';
 
@@ -56,22 +50,10 @@ export interface EyeFrameInput {
   readonly blink?: number;
 }
 
-export const EYE_TEAL = '#3fe0c5';
-
-export const PALETTES = {
-  teal: { light: '#b8fff1', mid: EYE_TEAL, deep: '#17a58f' },
-  sadTeal: { light: '#bfe9e3', mid: '#5cbcb1', deep: '#2b7c75' },
-  brightTeal: { light: '#e4fffa', mid: '#52f2d8', deep: '#10a891' },
-  amber: { light: '#fff1c4', mid: '#ffb22e', deep: '#d4600a' },
-  green: { light: '#e6ffe9', mid: '#45f27f', deep: '#0d9a3f' },
-  heartPink: { light: '#ffd3dc', mid: '#ff7a93', deep: '#e2456a' },
-} as const satisfies Record<string, EyePalette>;
-
-/** Static look of each state; time-based motion is added in computeEyeFrame. */
+/** Static look of each state (colours: eyeColors.ts); time-based motion is added in computeEyeFrame. */
 interface EyePreset {
   readonly shape: EyeShape;
   readonly openness: number;
-  readonly palette: EyePalette;
   readonly width: number;
   readonly height: number;
   readonly gaze: { readonly x: number; readonly y: number } | null; // null = follow input gaze
@@ -87,7 +69,6 @@ export const SMILING_EYES = 0.22;
 const BASE: EyePreset = {
   shape: 'pill',
   openness: 1,
-  palette: PALETTES.teal,
   width: 0.4,
   height: 0.6,
   gaze: null,
@@ -108,26 +89,24 @@ export const EYE_PRESETS: Readonly<Record<EyeLook, EyePreset>> = {
   sad: {
     ...BASE,
     openness: 0.66,
-    palette: PALETTES.sadTeal,
     gaze: { x: 0, y: 0.5 },
     lidTilt: 0.35,
     glow: 0.4,
   },
   surprised: { ...BASE, width: 0.5, height: 0.7, glow: 0.9 },
-  determined: { ...BASE, openness: 0.6, palette: PALETTES.brightTeal, lidTilt: -0.35, glow: 0.9 },
+  determined: { ...BASE, openness: 0.6, lidTilt: -0.35, glow: 0.9 },
   sleepy: { ...BASE, openness: 0.28, gaze: { x: 0, y: 0.35 }, glow: 0.35 },
   off: { ...BASE, shape: 'off', glow: 0, canBlink: false },
-  countdown: { ...BASE, palette: PALETTES.amber, glow: 0.85, canBlink: false },
+  countdown: { ...BASE, glow: 0.85, canBlink: false },
   signal_go: {
     ...BASE,
-    palette: PALETTES.green,
     width: 0.46,
     height: 0.66,
     glow: 1,
     canBlink: false,
   },
   // Pet-only: pink hearts (width = the heart's size), a gentle heartbeat in computeEyeFrame.
-  love: { ...BASE, shape: 'heart', palette: PALETTES.heartPink, glow: 0.9, canBlink: false },
+  love: { ...BASE, shape: 'heart', glow: 0.9, canBlink: false },
 };
 
 /** Heartbeat of the love eyes: size change and beats per second. */
@@ -155,7 +134,7 @@ function stateDetails(state: EyeLook, t: number): Pick<EyeFrame, 'ring' | 'orbit
           progress: 1,
           radius: 0.36 + phase * 0.1,
           alpha: 0.7 * (1 - phase),
-          color: '#a8fff0',
+          color: PALETTES.cyan.light,
         },
         orbitDots: null,
       };
@@ -202,7 +181,7 @@ export function computeEyeFrame(state: EyeLook, t: number, input: EyeFrameInput 
     state,
     shape: preset.shape,
     openness: clamp(openness * (1 - blink), 0, 1),
-    palette: preset.palette,
+    palette: eyePaletteFor(state),
     width: preset.width * beat,
     height: preset.height * beat,
     gazeX: clamp(gaze.x, -1, 1),

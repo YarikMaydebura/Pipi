@@ -1,8 +1,14 @@
-// 2D fallback Pipi (plain HTML/CSS): a dark face screen with teal eyes, a teal mouth and coral
+// 2D fallback Pipi (plain HTML/CSS): a dark face screen with teal (per-state tinted) eyes, a teal mouth and coral
 // cheeks. Reaction faces (flashFace) work here too, including the pink "love" eyes.
 // Used when WebGL or the 3D model fails, so the pet is never blank. Looks are in style.css.
 import type { EyeState } from '@pipi/shared';
-import { clamp, type EyeLook, computeMouthFrame, mouthForState } from '@pipi/shared/look';
+import {
+  clamp,
+  computeMouthFrame,
+  eyePaletteFor,
+  mouthForState,
+  type EyeLook,
+} from '@pipi/shared/look';
 import { lookAt, type ScreenPoint } from '../motion/idle';
 import { isKnownMotion, isLoopMotion } from '../motion/motions';
 import type { MouthShape } from '@pipi/shared/look';
@@ -39,6 +45,11 @@ export function createFallbackView(root: HTMLElement): PetView {
   const showState = (state: EyeLook): void => {
     shownState = state;
     face.dataset['state'] = state;
+    // Same per-state eye tint as the 3D pet and the fake robot (@pipi/shared/look eyeColors.ts).
+    const palette = eyePaletteFor(state);
+    face.style.setProperty('--eye-light', palette.light);
+    face.style.setProperty('--eye-color', palette.mid);
+    face.style.setProperty('--eye-deep', palette.deep);
     updateMouth();
   };
 
