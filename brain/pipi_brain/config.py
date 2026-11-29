@@ -247,6 +247,19 @@ class TtsCacheConfig(_Section):
     prewarm_concurrency: int = Field(ge=1, le=8)
 
 
+class OfflineVoiceConfig(_Section):
+    """The computer's own voice in the offline session (no API key); babble if it fails.
+
+    Never used in a real session: there Pipi always speaks with ``models.tts``.
+    """
+
+    system: bool = True  # False = always the synthetic babble voice
+    macos_voice: str | None = None  # a name from `say -v '?'`; None = the system default
+    windows_voice: str | None = None  # an installed SAPI voice name; None = the default
+    rate_wpm: int = Field(default=185, ge=80, le=400)  # speaking speed, words per minute
+    timeout_s: float = Field(default=4.0, gt=0)  # per line; then babble for that line
+
+
 class AppConfig(_Section):
     mode: Literal["dev", "study", "demo"]
     env_file: Path
@@ -267,6 +280,7 @@ class AppConfig(_Section):
     session: SessionConfig
     tts_cache: TtsCacheConfig
     games: GamesFilesConfig
+    offline_voice: OfflineVoiceConfig = OfflineVoiceConfig()
 
 
 class Secrets(_Section):

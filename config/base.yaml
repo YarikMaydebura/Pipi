@@ -125,6 +125,13 @@ tts_cache:                # fixed lines' speech cached on disk -> they play inst
   prewarm_timeout_s: 60   # background synthesis of all fixed lines at session start
   prewarm_concurrency: 4
 
-games:                    # game content (docs/GAMES.md); validated at startup
+offline_voice:            # `pipi offline` only (no API key): the computer's own voice
+  system: true            # macOS `say` / Windows SAPI, runs locally; false = babble sounds
+  macos_voice: Samantha   # `say -v '?'` lists them; missing voice -> babble (see the health line)
+  windows_voice: null     # null = the Windows default voice
+  rate_wpm: 185
+  timeout_s: 4            # per line; the first line can be slow while the voice loads
+
+games:                   # game content (docs/GAMES.md); validated at startup
   games_file: games.yaml  # word lists, rounds, timings, the bang threshold, the good-sport setting
   motions_file: motions.yaml  # canonical motion names -> what each body plays

@@ -6,7 +6,8 @@ Same session as ``--session --typed`` (body server, pet, fake robot, WoZ ``/comm
 - no LLM: every LLM call fails at once, so Pipi uses its scripted fallback lines, the game
   menu uses the keyword map, Crocodile picks words at random and judges guesses with the
   synonym lists (that is exactly what happens in a real session when the network is down),
-- no real voice: the synthetic "babble" voice (captions show the text),
+- no OpenAI voice: the computer's own voice speaks the lines (macOS ``say`` / Windows SAPI,
+  local; ``offline_voice`` in config/base.yaml), the synthetic "babble" voice if that fails,
 - typed input: type what you would say; in the duel, Enter is the bang.
 
 Jump straight to the games with ``/goto GAME_CROCODILE`` or ``/goto GAME_MENU``.
@@ -33,7 +34,7 @@ from pipi_brain.logging_study import LoggerError
 from pipi_brain.session_app import SessionAppOptions, run_session
 from pipi_brain.speech.audio_gate import AudioGate
 from pipi_brain.speech.base import SpeechAudio
-from pipi_brain.tools.babble import babble
+from pipi_brain.speech.system_voice import SystemVoice
 from pipi_brain.voice_app import Health, SessionOptions, TerminalTextInput
 from pipi_brain.voice_loop import VoiceLoopDeps
 from pipi_brain.woz_server import serve_woz
@@ -49,11 +50,6 @@ class OfflineSpeechToText:
         raise LlmError("offline session: no speech-to-text (typed input only)")
 
 
-class BabbleTextToSpeech:
-    async def synthesize(self, text: str) -> SpeechAudio:
-        return babble(text)
-
-
 class SilentSpeaker:
     """No laptop audio: without a body the lines are only printed in the terminal."""
 
@@ -64,12 +60,18 @@ class SilentSpeaker:
         return None
 
 
+def make_offline_voice(loaded: LoadedConfig) -> SystemVoice:
+    return SystemVoice(loaded.app.offline_voice)
+
+
 async def offline_deps(
     loaded: LoadedConfig, options: SessionOptions, gate: AudioGate
 ) -> tuple[VoiceLoopDeps, Health]:
+    voice = make_offline_voice(loaded)
+    voice_health = await voice.warm_up()  # the first line would be slow otherwise
     deps = VoiceLoopDeps(
         stt=OfflineSpeechToText(),
-        tts=BabbleTextToSpeech(),
+        tts=voice,
         speaker=SilentSpeaker(),
         dialogue=DialogueEngine(OfflineChatModel(), timeout_s=1, retries=0),
         text_input=TerminalTextInput(),
@@ -78,7 +80,7 @@ async def offline_deps(
     health: Health = {
         "openai_key": "not used (offline session)",
         "llm": "off: scripted fallback lines + keyword fallbacks",
-        "voice": "synthetic babble",
+        "voice": voice_health,
         "microphone": "not used (typed input)",
     }
     return deps, health
@@ -106,7 +108,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         loaded = load_config(args.config)
-        # The babble voice must never be stored in the cache of the real voice.
+        # The offline voice must never be stored in the cache of the real voice.
         app = loaded.app.model_copy(
             update={"tts_cache": loaded.app.tts_cache.model_copy(update={"enabled": False})}
         )
@@ -119,7 +121,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             robot=args.robot,
         )
         woz_factory = functools.partial(serve_woz, loaded=loaded) if args.woz else None
-        print("Offline session: no LLM, babble voice. Try: /goto GAME_CROCODILE   /help")
+        print("Offline session: no LLM, the computer's voice. Try: /goto GAME_CROCODILE   /help")
         asyncio.run(
             run_session(loaded, options, woz_server_factory=woz_factory, deps_factory=offline_deps)
         )

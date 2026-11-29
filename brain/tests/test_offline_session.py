@@ -11,10 +11,27 @@ from pipi_brain.config import LoadedConfig
 from pipi_brain.dialogue.llm import LlmError
 from pipi_brain.dialogue.schemas import parse_dialogue_turn
 from pipi_brain.speech.audio_gate import AudioGate
+from pipi_brain.speech.system_voice import SystemVoice, VoiceCommand
 from pipi_brain.tools import offline_session
 from pipi_brain.tools.offline_session import OfflineChatModel, main, offline_deps
 from pipi_brain.voice_app import SessionOptions
 from pipi_brain.woz_server import serve_woz
+
+
+class BrokenVoiceProgram:
+    """Stands in for `say` / SAPI: always fails, so the tests never run a real voice."""
+
+    async def __call__(self, command: VoiceCommand, timeout_s: float) -> None:
+        raise RuntimeError("no voice program in tests")
+
+
+@pytest.fixture(autouse=True)
+def no_real_system_voice(monkeypatch: pytest.MonkeyPatch) -> None:
+    def make(loaded: LoadedConfig) -> SystemVoice:
+        voice = loaded.app.offline_voice
+        return SystemVoice(voice, platform="darwin", runner=BrokenVoiceProgram())
+
+    monkeypatch.setattr(offline_session, "make_offline_voice", make)
 
 
 async def test_offline_deps_need_no_key_and_fail_over_to_the_fallbacks(
@@ -22,6 +39,8 @@ async def test_offline_deps_need_no_key_and_fail_over_to_the_fallbacks(
 ) -> None:
     deps, health = await offline_deps(dev_config, SessionOptions(typed_input=True), AudioGate(0))
     assert deps.audio_input is None and "not used" in health["openai_key"]
+    # the system voice failed at warm-up: the health line says so, and babble takes over
+    assert health["voice"].startswith("synthetic babble (system voice failed")
     audio = await deps.tts.synthesize("Let's play Crocodile!")
     assert audio.duration_s > 0.5  # the babble voice, so the body still "talks"
     with pytest.raises(LlmError):
