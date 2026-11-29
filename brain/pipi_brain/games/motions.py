@@ -1,13 +1,14 @@
 """``config/motions.yaml``: canonical motion names -> what each body plays (docs/GAMES.md §2).
 
 Games only use the canonical names. ``MotionLibrary.resolve(name, body)`` gives the name to
-send in the ``motion`` message for that body, or None when the body cannot play it (the real
-Alpha Mini until its RidK mapping is filled in after the lab test, M5).
+send in the ``motion`` message for that body, or None when the body cannot play it. The real
+Alpha Mini may name a move here that it does not play yet (a lab move while
+``use_lab_moves: false``): the session asks the body too (``phases/game_context.py``).
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
@@ -46,10 +47,20 @@ class MotionLibrary:
         value: str | None = getattr(entry, body)
         return value
 
-    def supports(self, body: str | None, group: str | None = None) -> bool:
-        """True if ``body`` can play at least one motion (of ``group``, if given)."""
+    def supports(
+        self,
+        body: str | None,
+        group: str | None = None,
+        has_move: Callable[[str], bool] | None = None,
+    ) -> bool:
+        """True if ``body`` can play at least one motion (of ``group``, if given).
+
+        ``has_move``: asks the body itself about a resolved name (the real Alpha Mini only has
+        the moves of alpha_mini.yaml that are switched on); None = every resolved name counts.
+        """
         return any(
-            self.resolve(name, body) is not None
+            (resolved := self.resolve(name, body)) is not None
+            and (has_move is None or has_move(resolved))
             for name, entry in self._motions.items()
             if group is None or entry.group == group
         )

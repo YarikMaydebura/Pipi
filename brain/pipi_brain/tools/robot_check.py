@@ -7,11 +7,17 @@ Run (from ``brain/``, with ``RIDK_REALM=rie...`` in ``../.env``):
     python -m pipi_brain.tools.robot_check --config ../config/dev.yaml --steps touch,face
     python -m pipi_brain.tools.robot_check --config ../config/dev.yaml --steps audio \
         --audio-url URL
+    # the lab test for the manual's calls (a person watches and answers; tools/robot_lab.py):
+    python -m pipi_brain.tools.robot_check --config ../config/dev.yaml \
+        --steps connect,info,pitch,moves,audioplay [--moves act_robot,act_dancer]
+    # moves: a behavior that returns in < 0.5 s gets a WARNING (unknown name / robot stuck);
+    # at the end the robot stands and the arms glide to alpha_mini.yaml's rest_pose.
 
 RidK is WAMP (autobahn, msgpack) through a router on the internet; the realm names one robot.
-Every call used here comes from the course's example scripts (``COURSE_EXAMPLE_URIS``): nothing
-is guessed. Each call has a timeout, its time is measured, and the results go to
-``logs/ROBOTCHECK_<time>.json`` (never the realm) to fill in docs/ROBOT_RIDK.md §3-4.
+Every call used here comes from the course's example scripts (``COURSE_EXAMPLE_URIS``) or the
+official RidK manual (``DOCUMENTED_URIS``, with its page): nothing is guessed. Each call has a
+timeout, its time is measured, and the results go to ``logs/ROBOTCHECK_<time>.json`` (never
+the realm) to fill in docs/ROBOT_RIDK.md.
 """
 
 from __future__ import annotations
@@ -27,8 +33,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
+from pipi_brain.bodies.alpha_mini_moves import MoveStep, load_robot_file, rest_step
 from pipi_brain.config import ConfigError, load_config
 from pipi_brain.resilience import describe_error, elapsed_ms_since, timed_call, with_timeout
+from pipi_brain.tools.robot_lab import LAB_STEPS, LabContext, StepResult, describe
 
 # Calls that appear in the course's example scripts (Nov 24 2026, RoboConneqt portal).
 COURSE_EXAMPLE_URIS = frozenset(
@@ -42,6 +50,19 @@ COURSE_EXAMPLE_URIS = frozenset(
         "rie.vision.face.find",
     }
 )
+# Calls from the official RidK manual, Alpha-Mini edition (docs/ridk/Manual Advanced
+# Programming.pdf, printed page numbers; the PDF page is one more). Used by the lab steps.
+DOCUMENTED_URIS = frozenset(
+    {
+        "rom.optional.behavior.info",  # p.19: the list of behaviors
+        "rom.optional.behavior.stop",  # p.19: stop the running behavior.play
+        "rom.actuator.motor.info",  # p.17: the motor modality
+        "rom.actuator.motor.stop",  # p.17: stop the running motor.write
+        "rom.actuator.audio.play",  # p.18: play raw stereo wave data sent with the call
+        "rom.data.info",  # p.20: all modalities in one answer
+        "rom.sensor.proprio.read",  # p.13-15: joint angles (example on p.15)
+    }
+)
 TOUCH_TOPIC = "rom.sensor.touch.stream"
 HEAD_TOUCH_KEYS = frozenset({"body.head.front", "body.head.middle", "body.head.rear"})
 # The nod from the course example: head pitch over 2.4 s.
@@ -52,7 +73,14 @@ NOD_FRAMES = (
     {"time": 2400, "data": {"body.head.pitch": 0.0}},
 )
 DEFAULT_STEPS = ("say", "stand", "nod", "wave")
-OPTIONAL_STEPS = ("touch", "face", "audio")
+OPTIONAL_STEPS = ("touch", "face", "audio", "info", "pitch", "moves", "audioplay")
+# What each lab step (tools/robot_lab.py) is about, and its main call.
+LAB_STEP_INFO = {
+    "info": ("the robot's own lists", "rom.optional.behavior.info"),
+    "pitch": ("which head pitch sign is DOWN", "rom.actuator.motor.write"),
+    "moves": ("the lab moves of alpha_mini.yaml", "rom.actuator.motor.write"),
+    "audioplay": ("a sound sent over WAMP", "rom.actuator.audio.play"),
+}
 DEFAULT_SAY = "Hi! I'm Pipi. Can you hear me?"
 TOUCH_WAIT_S = 15.0
 DEFAULT_AUDIO_S = 8.0
@@ -79,17 +107,6 @@ class CheckStep:
     uri: str
     kwargs: Mapping[str, Any] = field(default_factory=dict)
     hold_s: float = 0.0  # wait this long after the call (e.g. let the audio play)
-
-
-@dataclass(frozen=True)
-class StepResult:
-    name: str
-    uri: str
-    ok: bool
-    elapsed_ms: int
-    error: str | None = None
-    timed_out: bool = False
-    value: str | None = None  # what the robot answered (shortened), to learn the API
 
 
 @dataclass(frozen=True)
@@ -141,6 +158,9 @@ def build_steps(
             steps.append(CheckStep("audio_stop", "stop the audio", "rom.actuator.audio.stop"))
         elif name in simple:
             steps.append(simple[name])
+        elif name in LAB_STEP_INFO:
+            what, uri = LAB_STEP_INFO[name]
+            steps.append(CheckStep(name, what, uri))
         else:
             known = ", ".join([*DEFAULT_STEPS, *OPTIONAL_STEPS])
             raise ValueError(f"unknown step {name!r} (known: connect, {known})")
@@ -154,10 +174,16 @@ async def run_steps(
     timeout_s: float,
     emit: Callable[[str], None] = print,
     touch_wait_s: float = TOUCH_WAIT_S,
+    lab: LabContext | None = None,
 ) -> list[StepResult]:
     """Run every step in order; a failing step is recorded and the next one still runs."""
+    lab = lab if lab is not None else LabContext(call_timeout_s=timeout_s, emit=emit)
     results: list[StepResult] = []
     for step in steps:
+        if step.name in LAB_STEPS:
+            emit(f"  {step.name}: {step.what} ...")
+            results.extend(await LAB_STEPS[step.name](session, lab))
+            continue
         if step.name == "touch":
             emit(f"  touch: please touch the robot's head (waiting {touch_wait_s:g} s) ...")
             result = await wait_for_head_touch(session, timeout_s=touch_wait_s)
@@ -293,9 +319,7 @@ def _short(value: Any) -> str | None:
 
 
 def _describe(step: CheckStep, result: StepResult) -> str:
-    status = "ok  " if result.ok else ("TIME" if result.timed_out else "FAIL")
-    detail = result.error or (f"-> {result.value}" if result.value else "")
-    return f"  [{status}] {step.name:<10} {result.elapsed_ms:>6} ms  {step.what}  {detail}".rstrip()
+    return describe(result, step.what)
 
 
 # --- command line ---------------------------------------------------------------------------
@@ -312,6 +336,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--say", default=DEFAULT_SAY, help="text for the say step")
     parser.add_argument("--audio-url", default=None, help="audio the robot should play (audio)")
     parser.add_argument("--audio-seconds", type=float, default=DEFAULT_AUDIO_S)
+    parser.add_argument(
+        "--moves", default=None, help="moves step: comma list of lab moves (default: all)"
+    )
     args = parser.parse_args(argv)
     try:
         loaded = load_config(args.config)
@@ -319,6 +346,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         steps = build_steps(
             names, say_text=args.say, audio_url=args.audio_url, audio_s=args.audio_seconds
         )
+        moves = _lab_moves(loaded.app.robot.moves_file, args.moves) if "moves" in names else {}
+        rest = rest_step(loaded.app.robot.moves_file) if "moves" in names else None
     except (ConfigError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
@@ -331,16 +360,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 2
     robot = loaded.app.robot
-    return asyncio.run(_check(robot.ridk_url, realm.get_secret_value(), steps, loaded))
+    lab = LabContext(call_timeout_s=robot.ridk_call_timeout_s, moves=moves, rest=rest)
+    return asyncio.run(_check(robot.ridk_url, realm.get_secret_value(), steps, loaded, lab))
 
 
-async def _check(url: str, realm: str, steps: list[CheckStep], loaded: Any) -> int:
+def _lab_moves(path: Path, wanted: str | None) -> dict[str, tuple[MoveStep, ...]]:
+    """The lab moves to try, in the file's order (or the ``--moves`` order)."""
+    library = load_robot_file(path).lab_moves
+    names = [n.strip() for n in wanted.split(",") if n.strip()] if wanted else library.names
+    if unknown := library.missing(names):
+        raise ValueError(
+            f"not in lab_moves: {', '.join(unknown)} (known: {', '.join(library.names)})"
+        )
+    return {name: steps for name in names if (steps := library.get(name)) is not None}
+
+
+async def _check(url: str, realm: str, steps: list[CheckStep], loaded: Any, lab: LabContext) -> int:
     robot = loaded.app.robot
     print(f"Connecting to {url} (realm from .env) ...")
 
     async def work(session: Any) -> list[StepResult]:
         print("  [ok  ] connected")
-        return await run_steps(session, steps, timeout_s=robot.ridk_call_timeout_s)
+        return await run_steps(session, steps, timeout_s=robot.ridk_call_timeout_s, lab=lab)
 
     report = await connect_and_run(url, realm, work, connect_timeout_s=robot.ridk_connect_timeout_s)
     results: list[StepResult] = list(report.work_result or [])
@@ -348,7 +389,7 @@ async def _check(url: str, realm: str, steps: list[CheckStep], loaded: Any) -> i
         print(f"  joined the realm in {report.join_ms} ms")
     if report.error:
         print(f"  [FAIL] {report.error}")
-    path = _save_report(Path(loaded.app.logging.dir), url, report, results)
+    path = _save_report(Path(loaded.app.logging.dir), url, report, results, realm=realm)
     print(f"Report: {path}")
     if not report.connected:
         print("Summary: NOT CONNECTED. " + NOT_CONNECTED_HINT)
@@ -358,10 +399,28 @@ async def _check(url: str, realm: str, steps: list[CheckStep], loaded: Any) -> i
         return 1
     failed = [r.name for r in results if not r.ok]
     print("Summary: " + (f"failed steps: {', '.join(failed)}" if failed else "all steps ok"))
+    if verdicts := _verdicts(results):
+        print("Watcher's answers: " + verdicts)
     return 0
 
 
-def _save_report(log_dir: Path, url: str, report: ConnectReport, results: list[StepResult]) -> Path:
+def _verdicts(results: list[StepResult]) -> str:
+    """The person's answers per answer kind, e.g. ``y: move:act_bird; n: move:act_robot``."""
+    by_answer: dict[str, list[str]] = {}
+    for result in results:
+        if result.answer is not None:
+            by_answer.setdefault(result.answer, []).append(result.name)
+    return "; ".join(f"{answer}: {', '.join(names)}" for answer, names in by_answer.items())
+
+
+def _save_report(
+    log_dir: Path,
+    url: str,
+    report: ConnectReport,
+    results: list[StepResult],
+    *,
+    realm: str = "",
+) -> Path:
     log_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     path = log_dir / f"ROBOTCHECK_{stamp}.json"
@@ -374,7 +433,10 @@ def _save_report(log_dir: Path, url: str, report: ConnectReport, results: list[S
         "error": report.error,
         "steps": [asdict(result) for result in results],
     }
-    path.write_text(json.dumps(data, indent=2), "utf-8")
+    text = json.dumps(data, indent=2, default=repr)  # robot answers may hold bytes
+    if realm:  # the realm is a secret: never in a file, even if the robot quoted it
+        text = text.replace(realm, "<realm>")
+    path.write_text(text, "utf-8")
     return path
 
 

@@ -37,13 +37,29 @@ T = TypeVar("T")
 ACTING_GROUP = "crocodile"  # motions.yaml group of the act_* motions
 
 
+def body_has_move(body: object | None, move: str) -> bool:
+    """Does the body itself play ``move`` (a name resolved through motions.yaml)?
+
+    A body may answer with an optional ``has_move(name)`` method (like ``cue_state``): the real
+    Alpha Mini only plays the moves of alpha_mini.yaml that are switched on (lab moves only with
+    ``use_lab_moves: true``). Bodies without the method play every name motions.yaml gives them.
+    """
+    check = getattr(body, "has_move", None)
+    return bool(check(move)) if callable(check) else True
+
+
 def capabilities(ctx: PhaseContext) -> frozenset[str]:
     """What games can rely on right now (compared with ``Game.requires``)."""
     found = {"speech"}
     body = ctx.bodies.active_name
-    if ctx.games.motions.supports(body):
+    active = ctx.bodies.active
+
+    def has_move(move: str) -> bool:
+        return body_has_move(active, move)
+
+    if ctx.games.motions.supports(body, has_move=has_move):
         found.add("motions")
-    if ctx.games.motions.supports(body, ACTING_GROUP):
+    if ctx.games.motions.supports(body, ACTING_GROUP, has_move=has_move):
         found.add("acting_motions")  # the act_* motions of Crocodile (robot bodies only)
     if ctx.input.mode == "voice":
         found.add("microphone")
@@ -163,21 +179,27 @@ class SessionGameContext:
 
     # --- the body ------------------------------------------------------------------------------
 
-    def _resolve(self, motion: str) -> str | None:
-        body = self._ctx.bodies.active_name
-        resolved = self._ctx.games.motions.resolve(motion, body)
+    def _playable(self, motion: str) -> tuple[str | None, str]:
+        """(what the active body plays for ``motion``, or None + the reason it cannot)."""
+        resolved = self._ctx.games.motions.resolve(motion, self._ctx.bodies.active_name)
         if resolved is None:
-            self._ctx.log(
-                "motion_skipped",
-                {"motion": motion, "body": body, "reason": "not in motions.yaml for this body"},
-            )
+            return None, "not in motions.yaml for this body"
+        if not body_has_move(self._ctx.bodies.active, resolved):
+            return None, f"the body has no move {resolved!r} switched on"
+        return resolved, ""
+
+    def _resolve(self, motion: str) -> str | None:
+        resolved, reason = self._playable(motion)
+        if resolved is None:
+            body = self._ctx.bodies.active_name
+            self._ctx.log("motion_skipped", {"motion": motion, "body": body, "reason": reason})
         return resolved
 
     def _gesture(self, gesture: str) -> str:
         return "none" if gesture == "none" else (self._resolve(gesture) or "none")
 
     def can_play_motion(self, name: str) -> bool:
-        return self._ctx.games.motions.resolve(name, self._ctx.bodies.active_name) is not None
+        return self._playable(name)[0] is not None
 
     async def play_motion(self, name: str) -> bool:
         resolved = self._resolve(name)

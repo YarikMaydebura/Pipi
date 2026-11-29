@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 import yaml
 
-from pipi_brain.bodies.alpha_mini_moves import load_moves
+from pipi_brain.bodies.alpha_mini_moves import load_robot_file
 from pipi_brain.config import ConfigError, LoadedConfig, load_config
 from pipi_brain.games.config import GamesConfig, load_games_config
 from pipi_brain.games.motions import BODIES, load_motions
@@ -81,11 +81,28 @@ def test_games_yaml_loads_with_the_documented_values() -> None:
     assert words["bird"].spoken == "a bird" and words["sleeping"].spoken == "someone sleeping"
 
 
+# Words only the real Alpha Mini can act (the fake robot's model has no clip for them).
+REAL_ROBOT_ONLY_WORDS = {
+    "act_kungfu",
+    "act_pushups",
+    "act_moonwalk",
+    "act_flamingo",
+    "act_kiss",
+    "act_dab",
+    "act_bodybuilder",
+    "act_drinking",
+    "act_laughing",
+    "act_angry",
+    "act_runner",
+}
+
+
 def test_every_crocodile_word_has_a_motion_the_fake_robot_can_play() -> None:
     config = load_games_config(CONFIG_DIR / "games.yaml")
     motions = load_motions(CONFIG_DIR / "motions.yaml")
     for word in config.crocodile.words:
-        assert motions.resolve(word.motion, "fake_robot") == word.motion
+        expected = None if word.motion in REAL_ROBOT_ONLY_WORDS else word.motion
+        assert motions.resolve(word.motion, "fake_robot") == expected
 
 
 @pytest.mark.parametrize(
@@ -128,19 +145,21 @@ def test_motion_library_sends_names_as_they_are_to_the_web_bodies() -> None:
     assert not motions.supports("desktop_pet", "crocodile")
 
 
-def test_alpha_mini_mapping_points_only_at_verified_moves() -> None:
+def test_alpha_mini_mapping_points_only_at_known_moves() -> None:
     motions = load_motions(CONFIG_DIR / "motions.yaml")
-    moves = load_moves(CONFIG_DIR / "alpha_mini.yaml")  # rejects unverified joints/behaviors
+    robot = load_robot_file(CONFIG_DIR / "alpha_mini.yaml")  # rejects unknown names / ranges
+    assert robot.move_set == "lab" and robot.voice == "builtin"  # since the Nov 27 lab
     used = {motions.resolve(name, "alpha_mini") for name in motions.names} - {None}
-    assert used and moves.missing(name for name in used if name is not None) == []
-    # Crocodile on the real robot: only the words its verified moves can act.
+    known = set(robot.moves.names) | set(robot.lab_moves.names)
+    assert used and used <= known
+    # with the lab moves off, Crocodile can only use the words the verified moves act
     acting = {name for name in motions.names if name.startswith("act_")}
-    playable = {n for n in acting if motions.resolve(n, "alpha_mini") is not None}
-    assert playable == {"act_sleeping", "act_robot", "act_dancer"}
-    assert motions.supports("alpha_mini", "crocodile")
-    # Needs an unverified joint (head yaw / arms): stays null until tested in the lab.
-    for name in ("shake_head", "shrug", "act_bird", "act_boxer", "duel_ready"):
-        assert motions.resolve(name, "alpha_mini") is None
+    verified = robot.verified_moves.names
+    playable = {n for n in acting if motions.resolve(n, "alpha_mini") in verified}
+    assert playable == {"act_robot", "act_dancer"}
+    assert motions.supports("alpha_mini", "crocodile", has_move=robot.moves.names.__contains__)
+    for name in ("shake_head", "shrug", "act_bird", "act_kungfu", "duel_ready"):
+        assert motions.resolve(name, "alpha_mini") == name
     assert motions.resolve("act_bird", "unknown_body") is None
     assert motions.resolve("moonwalk", "fake_robot") is None
     assert set(BODIES) == {"fake_robot", "desktop_pet", "alpha_mini"}

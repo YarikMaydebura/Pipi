@@ -24,14 +24,27 @@ crocodile:                # crocodile_robot: the robot acts, the participant gue
   # The ONLY words the robot acts. `motion`: a name from motions.yaml. `synonyms`: also correct.
   # `close`: nearly right (encouraging nod). `say`: how Pipi names it (default: "a <word>").
   words:
-    - {word: bird, synonyms: [eagle, chicken, flying, fly, parrot, wings], close: [plane, airplane, butterfly, bat], motion: act_bird}
+    - {word: bird, synonyms: [eagle, chicken, flying, fly, parrot, wings], close: [plane, airplane, butterfly, bat, flamingo, stork, crane], motion: act_bird}
     - {word: boxer, synonyms: [boxing, fighter, punching, punch, fight, fighting], close: [karate, kung fu, wrestler], motion: act_boxer}
     - {word: swimmer, synonyms: [swimming, swim, swims], close: [fish, water, diving, diver], motion: act_swimmer}
-    - {word: dancer, synonyms: [dancing, dance, ballet, ballerina, disco], close: [party, music], motion: act_dancer}
+    - {word: dancer, synonyms: [dancing, dance, ballet, ballerina, disco], close: [party, music, dab, dabbing], motion: act_dancer}
     - {word: robot, synonyms: [android, machine, robots], close: [zombie], motion: act_robot}
     - {word: sleeping, synonyms: [sleep, asleep, sleeper, tired, nap, napping, snoring], close: [bed, yawning, night], motion: act_sleeping, say: someone sleeping}
     - {word: superhero, synonyms: [superman, hero, flying hero, supergirl, batman], close: [cape], motion: act_superhero}
     - {word: drummer, synonyms: [drums, drumming, drum], close: [music, musician, band, guitar], motion: act_drummer}
+    # Real Alpha Mini only (motions.yaml): offered only when the active body can play the move.
+    - {word: kung fu fighter, synonyms: [kung fu, kungfu, karate, martial arts, ninja, bruce lee, jackie chan, shaolin], close: [boxer, boxing, fighter, fighting, fight, punching], motion: act_kungfu}
+    # Measured Alpha Mini built-ins (alpha_mini.yaml, Nov 27 lab).
+    - {word: flamingo, synonyms: [bird on one leg, standing on one leg, one leg, stork, crane, yoga], close: [bird, heron, balance, balancing], motion: act_flamingo}
+    - {word: air kiss, synonyms: [kiss, kissing, blowing a kiss, blow a kiss, in love], close: [love, heart, hello, goodbye], motion: act_kiss, say: an air kiss}
+    - {word: dab, synonyms: [dabbing, dab dance], close: [dance, dancing, dancer, sneeze, sneezing], motion: act_dab, say: the dab}
+    - {word: bodybuilder, synonyms: [strong, muscles, muscle, strongman, gym, body builder, bodybuilding], close: [superhero, weightlifter, weightlifting, sport, fitness, workout], motion: act_bodybuilder}
+    - {word: drinking, synonyms: [drink, drinks, thirsty, having a drink, drinking water, drinking coffee, drinking tea], close: [eating, coffee, tea, water, cup, bottle], motion: act_drinking, say: someone drinking}
+    - {word: laughing, synonyms: [laugh, laughs, laughter, giggling, giggle, tickled, tickling, funny], close: [happy, joke, smiling, crazy], motion: act_laughing, say: someone laughing}
+    - {word: angry, synonyms: [mad, furious, cross, annoyed, anger, rage, grumpy], close: [upset, sad, fighting, shouting], motion: act_angry, say: someone angry}
+    - {word: runner, synonyms: [running, run, sprinter, sprint, race, racing, athlete, ready to run, jogger], close: [sport, marathon, start, jogging], motion: act_runner}
+    - {word: push-ups, synonyms: [push up, pushup, press up, press-up, doing push-ups], close: [exercise, exercising, workout, sport, gym, fitness, plank, training], motion: act_pushups, say: someone doing push-ups}
+    - {word: moonwalk, synonyms: [moonwalking, moon walk, moonwalker, michael jackson], close: [dance, dancing, dancer, walking, walk, backwards], motion: act_moonwalk, say: the moonwalk}
 
 quick_draw:               # the quick-draw duel
   rounds: 3               # best of 3: the first to win 2 rounds wins

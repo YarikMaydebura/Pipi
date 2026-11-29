@@ -2,7 +2,8 @@
 
 One round, in plain words:
 1. A word is picked ONLY from ``games.yaml -> crocodile.words`` and never twice in a session,
-   and only if the active body can act it (motions.yaml: the real robot has fewer moves).
+   and only if the active body can act it (motions.yaml + the body itself: the real robot has
+   fewer moves, and a word whose move is not switched on there is never offered).
    The LLM may choose among the unused words (while Pipi says "watch closely!"); if it fails
    or answers something that is not in the list, the word is picked at random.
 2. Acting: eyes ``determined`` and the word's motion. The fake robot HOLDS (loops) an acting
@@ -24,7 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -133,10 +134,16 @@ class CrocodileRobot(Game):
         self.max_rounds = max(config.rounds_study, config.rounds_demo)
         self._used: set[str] = set()  # words already acted in this session
         self._progress: dict[str, Any] = {}  # the running round, for the log if it is cut short
+        # Can the active body act this motion? Set at each game start (the body may change
+        # between games); before the first game every word counts.
+        self._can_act: Callable[[str], bool] = lambda _motion: True
 
     def motions(self) -> frozenset[str]:
         acting = {word.motion for word in self._config.words}
         return frozenset(acting | {"celebrate", "nod", "shake_head", "shrug", "idle"})
+
+    def start(self, ctx: GameContext) -> None:
+        self._can_act = ctx.can_play_motion
 
     def can_play(self) -> bool:
         return bool(self._unused())
@@ -152,7 +159,8 @@ class CrocodileRobot(Game):
 
     async def play_round(self, ctx: GameContext, round_no: int) -> RoundResult:
         # Only words the active body can act (the real robot has fewer moves than the fake one).
-        unused = [word for word in self._unused() if ctx.can_play_motion(word.motion)]
+        self._can_act = ctx.can_play_motion
+        unused = self._unused()
         if not unused:
             return RoundResult("no_words_left", abort=True)
         # The word is chosen while Pipi says the intro line: no waiting for the participant.
@@ -192,7 +200,13 @@ class CrocodileRobot(Game):
     # --- 1. the word ---------------------------------------------------------------------------
 
     def _unused(self) -> list[CrocodileWord]:
-        return [word for word in self._config.words if word.word not in self._used]
+        """Words not acted yet that the active body can act (a word without a playable move,
+        e.g. a lab move that is not switched on, is never offered)."""
+        return [
+            word
+            for word in self._config.words
+            if word.word not in self._used and self._can_act(word.motion)
+        ]
 
     async def _pick_word(
         self, ctx: GameContext, unused: Sequence[CrocodileWord]

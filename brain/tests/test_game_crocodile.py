@@ -26,6 +26,7 @@ from pipi_brain.games.crocodile import (
 )
 from pipi_brain.games.motions import MotionLibrary
 from pipi_brain.games.setup import GameSetup, build_registry, load_game_setup
+from pipi_brain.phases.game_context import capabilities
 from pipi_brain.speech.base import Utterance
 
 from .conftest import CONFIG_DIR
@@ -303,12 +304,15 @@ async def test_words_never_repeat_in_a_session(fx: Fixtures) -> None:
     table = await table_for(fx, crocodile={"round_timeout_s": 1, "rounds_study": 3})
     game = table.s.ctl.registry.implementation(GAME)
     assert game is not None
-    all_words = [w.word for w in table.ctx.config.crocodile.words]
+    # the fake robot has no clip for the real-robot-only words (kung fu, push-ups, moonwalk)
+    words = table.ctx.config.crocodile.words
+    all_words = [w.word for w in words if table.ctx.can_play_motion(w.motion)]
+    assert len(all_words) == 8 < len(words)
     acted: list[str] = []
     while game.can_play():
         await table.play(GAME)
         acted = [r["inputs"]["word"] for r in table.rounds()]
-    assert sorted(acted) == sorted(all_words) and len(set(acted)) == len(all_words) == 8
+    assert sorted(acted) == sorted(all_words) and len(set(acted)) == len(all_words)
     assert game.rounds("study") == 1  # nothing left, but never zero rounds
     outcome = await table.play(GAME)  # the WoZ starts it anyway: Pipi says it cannot
     assert outcome.result == "unavailable"
@@ -359,3 +363,22 @@ async def test_only_words_the_active_body_can_act_are_picked(fx: Fixtures) -> No
     (round_,) = table.rounds()
     assert round_["inputs"]["word"] == "robot"  # bird would be first in the list otherwise
     assert ("motion", "act_bird") not in table.robot_did("motion")
+
+
+async def test_a_word_whose_move_the_body_does_not_have_is_never_picked(fx: Fixtures) -> None:
+    """The real robot names lab moves in motions.yaml but plays them only when switched on."""
+    table = await table_for(fx, script=[("a robot!", 4)])
+    table.s.robot.has_move = lambda move: move == "act_robot"  # type: ignore[attr-defined]
+    assert not table.ctx.can_play_motion("act_bird") and table.ctx.can_play_motion("act_robot")
+    outcome = await table.play(GAME)
+    assert (outcome.result, outcome.rounds) == ("completed", 1)
+    (round_,) = table.rounds()
+    assert round_["inputs"]["word"] == "robot"
+    assert ("motion", "act_bird") not in table.robot_did("motion")
+    assert await table.ctx.play_motion("act_bird") is False
+    (skipped,) = [d for d in table.s.data("motion_skipped") if d["motion"] == "act_bird"]
+    assert "no move 'act_bird' switched on" in skipped["reason"]
+    game = table.s.ctl.registry.implementation(GAME)
+    assert game is not None and not game.can_play()  # robot was acted: nothing left here
+    table.s.robot.has_move = lambda move: False  # type: ignore[attr-defined]
+    assert "acting_motions" not in capabilities(table.s.ctl.ctx)

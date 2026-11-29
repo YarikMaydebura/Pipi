@@ -4,10 +4,10 @@
 #             the body has a clip, an alias or a procedural motion with that name)
 #   null    = this body cannot play it (yet): the motion is skipped and logged
 #
-# alpha_mini: a move name from alpha_mini.yaml, which only uses verified RidK calls (head pitch,
-# BlocklyStand, BlocklyWaveRightArm from the course examples). NEVER invent RidK names: test a
-# new joint / behavior in the lab (robot_check), then add it there. null = needs an unverified
-# joint (arms, head yaw): Crocodile only picks words the active body can act.
+# alpha_mini: a move name from alpha_mini.yaml (`moves` or `lab_moves`; a typo stops the brain).
+# The robot plays a lab move only with `use_lab_moves: true` there (after the lab test); until
+# then the body says it has no such move, so the motion is skipped (logged) and Crocodile never
+# picks its word. null = no move at all yet. NEVER invent RidK names (alpha_mini.yaml header).
 #
 # fake_robot (web/src/fake-robot/motionPlan.ts): unknown names get an error ack. act_*,
 # duel_ready, stare_ready, rps_rock, rps_paper and rps_scissors are HELD (they loop until the
@@ -24,33 +24,48 @@ motions:
   wave:           {group: social, fake_robot: wave, desktop_pet: wave, alpha_mini: wave}
   signature_wave: {group: social, fake_robot: signature_wave, desktop_pet: signature_wave, alpha_mini: wave}
   nod:            {group: social, fake_robot: nod, desktop_pet: nod, alpha_mini: nod}
-  shake_head:     {group: social, fake_robot: shake_head, desktop_pet: shake_head, alpha_mini: null}
-  think:          {group: social, fake_robot: think, desktop_pet: think, alpha_mini: null}
+  shake_head:     {group: social, fake_robot: shake_head, desktop_pet: shake_head, alpha_mini: shake_head}
+  think:          {group: social, fake_robot: think, desktop_pet: think, alpha_mini: think}
   excited:        {group: social, fake_robot: excited, desktop_pet: excited, alpha_mini: excited}
   celebrate:      {group: social, fake_robot: celebrate, desktop_pet: celebrate, alpha_mini: celebrate}
-  sad:            {group: social, fake_robot: sad, desktop_pet: sad, alpha_mini: null}
-  shrug:          {group: social, fake_robot: shrug, desktop_pet: shrug, alpha_mini: null}
-  bow:            {group: social, fake_robot: bow, desktop_pet: bow, alpha_mini: null}
+  sad:            {group: social, fake_robot: sad, desktop_pet: sad, alpha_mini: sad}
+  shrug:          {group: social, fake_robot: shrug, desktop_pet: shrug, alpha_mini: shrug}
+  bow:            {group: social, fake_robot: bow, desktop_pet: bow, alpha_mini: bow}
   wake_up:        {group: social, fake_robot: wake_up, desktop_pet: wake_up, alpha_mini: wake_up}
   sleep:          {group: social, fake_robot: sleep, desktop_pet: sleep, alpha_mini: sleep}
   # --- Crocodile (one per word in games.yaml) -------------------------------------------------
-  act_bird:       {group: crocodile, fake_robot: act_bird, desktop_pet: null, alpha_mini: null}
-  act_boxer:      {group: crocodile, fake_robot: act_boxer, desktop_pet: null, alpha_mini: null}
-  act_swimmer:    {group: crocodile, fake_robot: act_swimmer, desktop_pet: null, alpha_mini: null}
+  act_bird:       {group: crocodile, fake_robot: act_bird, desktop_pet: null, alpha_mini: act_bird}
+  act_boxer:      {group: crocodile, fake_robot: act_boxer, desktop_pet: null, alpha_mini: act_boxer}
+  act_swimmer:    {group: crocodile, fake_robot: act_swimmer, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
   act_dancer:     {group: crocodile, fake_robot: act_dancer, desktop_pet: null, alpha_mini: act_dancer}
   act_robot:      {group: crocodile, fake_robot: act_robot, desktop_pet: null, alpha_mini: act_robot}
-  act_sleeping:   {group: crocodile, fake_robot: act_sleeping, desktop_pet: null, alpha_mini: act_sleeping}
-  act_superhero:  {group: crocodile, fake_robot: act_superhero, desktop_pet: null, alpha_mini: null}
-  act_drummer:    {group: crocodile, fake_robot: act_drummer, desktop_pet: null, alpha_mini: null}
+  act_sleeping:   {group: crocodile, fake_robot: act_sleeping, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
+  act_superhero:  {group: crocodile, fake_robot: act_superhero, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
+  act_drummer:    {group: crocodile, fake_robot: act_drummer, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
+  # Real-robot-only words (the fake robot has no clip for them: never picked there).
+  act_kungfu:     {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_kungfu}
+  # Measured built-ins (alpha_mini.yaml lab_moves, Nov 27): playable once use_lab_moves is on.
+  act_flamingo:   {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_flamingo}
+  act_kiss:       {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_kiss}
+  act_dab:        {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_dab}
+  act_bodybuilder: {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
+  act_drinking:    {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_drinking}
+  act_laughing:    {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_laughing}
+  act_angry:       {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_angry}
+  act_runner:      {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_runner}
+  # Push-ups ("012_1", 16.5 s) and moonwalk (walking: never on the table) have no move:
+  # null = the word is never picked. Docs: ROBOT_TRACK.md §8.
+  act_pushups:    {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: null}
+  act_moonwalk:   {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: null}
   # --- Duel -----------------------------------------------------------------------------------
-  duel_ready:     {group: duel, fake_robot: duel_ready, desktop_pet: null, alpha_mini: null}
-  duel_draw:      {group: duel, fake_robot: duel_draw, desktop_pet: null, alpha_mini: null}
-  duel_hit:       {group: duel, fake_robot: duel_hit, desktop_pet: null, alpha_mini: null}
-  duel_win:       {group: duel, fake_robot: duel_win, desktop_pet: null, alpha_mini: null}
+  duel_ready:     {group: duel, fake_robot: duel_ready, desktop_pet: null, alpha_mini: duel_ready}
+  duel_draw:      {group: duel, fake_robot: duel_draw, desktop_pet: null, alpha_mini: duel_draw}
+  duel_hit:       {group: duel, fake_robot: duel_hit, desktop_pet: null, alpha_mini: duel_hit}
+  duel_win:       {group: duel, fake_robot: duel_win, desktop_pet: null, alpha_mini: duel_win}
   # --- RPS and staring (M6: procedural on the fake robot only) -------------------------------
-  rps_shake:      {group: rps, fake_robot: rps_shake, desktop_pet: null, alpha_mini: null}
-  rps_rock:       {group: rps, fake_robot: rps_rock, desktop_pet: null, alpha_mini: null}
-  rps_paper:      {group: rps, fake_robot: rps_paper, desktop_pet: null, alpha_mini: null}
-  rps_scissors:   {group: rps, fake_robot: rps_scissors, desktop_pet: null, alpha_mini: null}
-  stare_ready:    {group: staring, fake_robot: stare_ready, desktop_pet: null, alpha_mini: null}
-  stare_lose:     {group: staring, fake_robot: stare_lose, desktop_pet: null, alpha_mini: null}
+  rps_shake:      {group: rps, fake_robot: rps_shake, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
+  rps_rock:       {group: rps, fake_robot: rps_rock, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
+  rps_paper:      {group: rps, fake_robot: rps_paper, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
+  rps_scissors:   {group: rps, fake_robot: rps_scissors, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
+  stare_ready:    {group: staring, fake_robot: stare_ready, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
+  stare_lose:     {group: staring, fake_robot: stare_lose, desktop_pet: null, alpha_mini: sad}  # real robot: the watched 'sad' (Nov 27)

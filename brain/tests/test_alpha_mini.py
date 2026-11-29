@@ -1,7 +1,8 @@
 """The real Alpha Mini body over RidK: moves file checks, the body, the connector.
 
 Everything runs against a fake RidK session that records calls: these tests never reach the
-real router. Only calls from the course examples may appear (``COURSE_EXAMPLE_URIS``).
+real router. Only calls from the course examples (``COURSE_EXAMPLE_URIS``) or the RidK manual
+(``DOCUMENTED_URIS``) may appear; the manual's calls only when a switch in alpha_mini.yaml is on.
 """
 
 from __future__ import annotations
@@ -17,13 +18,14 @@ import yaml
 from pydantic import SecretStr
 
 from pipi_brain.bodies.alpha_mini import AlphaMiniBody, AlphaMiniSettings
-from pipi_brain.bodies.alpha_mini_moves import MoveLibrary, load_moves
+from pipi_brain.bodies.alpha_mini_moves import MoveLibrary, load_moves, load_robot_file
 from pipi_brain.bodies.base import NOT_CONNECTED
 from pipi_brain.bodies.ridk import RidkConnector
 from pipi_brain.config import ConfigError, LoadedConfig
 from pipi_brain.games.motions import load_motions
 from pipi_brain.session_app import default_body_host, load_robot_moves
-from pipi_brain.tools.robot_check import COURSE_EXAMPLE_URIS, NOD_FRAMES
+from pipi_brain.speech.base import SpeechAudio
+from pipi_brain.tools.robot_check import COURSE_EXAMPLE_URIS, DOCUMENTED_URIS, NOD_FRAMES
 
 from .conftest import CONFIG_DIR
 
@@ -41,7 +43,7 @@ class FakeRidk:
         self.release = asyncio.Event()
 
     async def call(self, uri: str, **kwargs: Any) -> Any:
-        assert uri in COURSE_EXAMPLE_URIS, f"{uri} is not a verified RidK call"
+        assert uri in COURSE_EXAMPLE_URIS | DOCUMENTED_URIS, f"{uri} is not a known RidK call"
         self.calls.append((uri, kwargs))
         if uri == self.fail:
             raise RuntimeError("robot said no")
@@ -65,7 +67,9 @@ class Log:
 
 
 def moves() -> MoveLibrary:
-    return load_moves(CONFIG_DIR / "alpha_mini.yaml")
+    """The real file's course-verified moves (the body logic is tested on these; the lab moves
+    the session plays since Nov 27 are tested in test_alpha_mini_lab.py)."""
+    return load_robot_file(CONFIG_DIR / "alpha_mini.yaml").verified_moves
 
 
 def make_body(
@@ -235,6 +239,21 @@ async def test_a_new_motion_replaces_the_running_one() -> None:
     assert session.uris() == ["rom.optional.behavior.play", "rom.actuator.motor.write"]
 
 
+async def test_the_same_motion_while_it_runs_is_not_restarted() -> None:
+    session = FakeRidk(block="rom.optional.behavior.play")
+    body, _ = make_body(session)
+    await body.play_motion("wave")
+    await asyncio.sleep(0)
+    running = body._motion
+    assert (await body.play_motion("wave")).ok  # Crocodile's repeat: keeps playing
+    assert body._motion is running and running is not None and not running.done()
+    assert session.uris() == ["rom.optional.behavior.play"]
+    session.block = None
+    await body.play_motion("idle")  # another motion still replaces it
+    await settle(body)
+    assert running.cancelled()
+
+
 async def test_wake_up_and_sleep_are_awaited_moves() -> None:
     session = FakeRidk()
     body, _ = make_body(session)
@@ -274,6 +293,131 @@ async def test_stop_cancels_the_move_and_stops_audio() -> None:
     assert session.uris()[-1] == "rom.actuator.audio.stop"
 
 
+# --- the switches in alpha_mini.yaml (voice, lab moves) ------------------------------------------
+
+PIPI = AlphaMiniSettings(
+    call_timeout_s=1.0, stop_timeout_s=0.5, speech_s_per_char=0.0, voice="pipi"
+)
+HALF_SECOND = SpeechAudio(pcm16=b"\x00\x10" * 12000, sample_rate=24000)  # 0.5 s, 24 kHz mono
+
+
+async def test_body_reports_which_moves_it_plays_and_its_voice() -> None:
+    body, _ = make_body()
+    assert body.has_move("act_robot") and not body.has_move("act_bird")  # lab move: off
+    assert body.cue_state() == {"same_voice": "builtin_robot"}
+    pipi, _ = make_body(settings=PIPI)
+    assert pipi.cue_state() == {"same_voice": "tts_both"}
+
+
+async def test_connect_log_says_which_voice_and_move_set_are_used() -> None:
+    _, log = make_body(FakeRidk(), settings=replace(PIPI, move_set="lab"))
+    assert log.events == [
+        ("body_connect", {"body": "alpha_mini", "via": "ridk", "voice": "pipi", "moves": "lab"})
+    ]
+
+
+async def test_pipi_voice_sends_the_tts_audio_to_the_robot() -> None:
+    session = FakeRidk()
+    body, _ = make_body(session, settings=PIPI)
+    result = await body.speak("Hi there!", HALF_SECOND)
+    assert result.delivered and result.finished
+    ((uri, kwargs),) = session.calls
+    assert uri == "rom.actuator.audio.play"
+    assert kwargs["rate"] == 44100 and kwargs["sync"] is True
+    assert len(kwargs["data"]) == 22050 * 2 * 2  # 0.5 s, stereo, 16 bit
+    no_audio = await body.speak("Hello", None)  # nothing synthesised: the robot says it
+    assert no_audio.delivered and session.uris()[-1] == "rie.dialogue.say"
+
+
+async def test_pipi_voice_falls_back_to_the_robots_voice_on_an_error() -> None:
+    session = FakeRidk(fail="rom.actuator.audio.play")
+    body, log = make_body(session, settings=PIPI)
+    result = await body.speak("Hi there!", HALF_SECOND)
+    assert result.delivered and result.finished
+    assert session.uris() == ["rom.actuator.audio.play", "rie.dialogue.say"]
+    (fallback,) = [data for event, data in log.events if event == "body_fallback"]
+    assert fallback["fallback"] == "builtin_voice" and "robot said no" in fallback["error"]
+
+
+async def test_pipi_voice_stops_a_hanging_sound_before_falling_back() -> None:
+    session = FakeRidk(block="rom.actuator.audio.play")
+    settings = replace(PIPI, call_timeout_s=0.05)
+    body, log = make_body(session, settings=settings)
+    tiny = SpeechAudio(pcm16=b"\x00\x00" * 24, sample_rate=24000)
+    result = await body.speak("Hi", tiny)
+    assert result.delivered
+    assert session.uris() == [
+        "rom.actuator.audio.play",
+        "rom.actuator.audio.stop",
+        "rie.dialogue.say",
+    ]
+    assert "body_fallback" in log.types()
+
+
+async def test_stop_also_stops_motors_and_behaviors_with_the_lab_moves() -> None:
+    session = FakeRidk()
+    body, _ = make_body(session, settings=replace(SETTINGS, move_set="lab"))
+    assert (await body.stop()).ok
+    assert session.uris() == [
+        "rom.actuator.audio.stop",
+        "rom.actuator.motor.stop",
+        "rom.optional.behavior.stop",
+    ]
+    failing = FakeRidk(fail="rom.actuator.motor.stop")
+    body, _ = make_body(failing, settings=replace(SETTINGS, move_set="lab"))
+    result = await body.stop()
+    assert not result.ok and "robot said no" in (result.error or "")
+    assert failing.uris()[-1] == "rom.optional.behavior.stop"  # one failure stops nothing else
+
+
+def write_robot_file(tmp_path: Path, **switches: Any) -> Path:
+    """The real alpha_mini.yaml with some switches flipped."""
+    data = yaml.safe_load((CONFIG_DIR / "alpha_mini.yaml").read_text("utf-8"))
+    path = tmp_path / "alpha_mini.yaml"
+    path.write_text(yaml.safe_dump({**data, **switches}), encoding="utf-8")
+    return path
+
+
+def with_robot_file(loaded: LoadedConfig, path: Path, realm: bool = True) -> LoadedConfig:
+    robot = loaded.app.robot.model_copy(update={"moves_file": path})
+    secrets = loaded.secrets.model_copy(update={"ridk_realm": SecretStr(REALM) if realm else None})
+    return replace(loaded, app=loaded.app.model_copy(update={"robot": robot}), secrets=secrets)
+
+
+def test_the_session_builds_the_robot_with_the_files_switches(
+    dev_config: LoadedConfig, tmp_path: Path
+) -> None:
+    def log(_event: str, _data: Mapping[str, Any]) -> None:
+        return None
+
+    path = write_robot_file(tmp_path, use_lab_moves=True, voice="pipi")
+    host = default_body_host(with_robot_file(dev_config, path), log, lambda _name: log)
+    robot = host.bodies["alpha_mini"]
+    assert isinstance(robot, AlphaMiniBody)
+    assert robot.has_move("act_bird") and robot.has_move("act_kungfu")
+    assert robot.cue_state() == {"same_voice": "tts_both"}
+    default = default_body_host(
+        with_robot_file(dev_config, CONFIG_DIR / "alpha_mini.yaml"), log, lambda _n: log
+    )
+    # since the Nov 27 lab the real file plays the watched lab moves
+    assert default.bodies["alpha_mini"].has_move("act_bird")  # type: ignore[attr-defined]
+
+
+def test_motions_yaml_may_name_lab_moves_but_no_typos(
+    dev_config: LoadedConfig, tmp_path: Path
+) -> None:
+    motions = load_motions(CONFIG_DIR / "motions.yaml")
+    lab_off = with_robot_file(dev_config, write_robot_file(tmp_path, use_lab_moves=False))
+    moves = load_robot_moves(lab_off, motions)  # act_bird is a lab move: allowed, not played
+    assert moves.get("act_bird") is None
+    data = yaml.safe_load((CONFIG_DIR / "alpha_mini.yaml").read_text("utf-8"))
+    del data["lab_moves"]["act_bird"]
+    path = tmp_path / "alpha_mini.yaml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(ConfigError, match="act_bird"):
+        load_robot_moves(with_robot_file(dev_config, path, realm=False), motions)
+
+
 # --- the connector -----------------------------------------------------------------------------
 
 
@@ -288,6 +432,9 @@ class FakeComponent:
 
     def on_leave(self, fn: Any) -> None:
         self.handlers["leave"] = fn
+
+    def on_connectfailure(self, fn: Any) -> None:
+        self.handlers["connectfailure"] = fn
 
     def start(self, loop: asyncio.AbstractEventLoop) -> asyncio.Future[None]:
         self.done = loop.create_future()
@@ -334,6 +481,44 @@ async def test_connection_failure_is_logged_without_the_realm() -> None:
     errors = [data["error"] for event, data in log.events if event == "body_error"]
     assert errors and "<realm>" in errors[0] and REALM not in repr(log.events)
     await connector.stop()
+
+
+class NoSuchRealm(Exception):
+    """Like autobahn's ApplicationError: the WAMP error name is in ``.error``."""
+
+    error = "wamp.error.no_such_realm"
+
+
+async def test_retries_are_logged_once_per_reason_with_a_hint_and_no_realm(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    component = FakeComponent()
+    body, log = make_body()
+    connector = RidkConnector("ws://router", REALM, body, log=log, factory=lambda *_: component)
+    await connector.start()
+    fail = component.handlers["connectfailure"]
+
+    for _ in range(3):  # autobahn keeps retrying: one log line, one terminal line
+        fail(component, NoSuchRealm(REALM))
+    failures = [data for event, data in log.events if event == "ridk_connect_failed"]
+    assert failures == [{"body": "alpha_mini", "error": "wamp.error.no_such_realm"}]
+    err = capsys.readouterr().err
+    assert err.count("no_such_realm") == 1 and "realm" in err and "portal" in err
+
+    component.handlers["join"](FakeRidk(), None)  # it worked after all ...
+    fail(component, NoSuchRealm())  # ... and later fails again: reported again
+    assert len([e for e, _ in log.events if e == "ridk_connect_failed"]) == 2
+    assert REALM not in repr(log.events) and REALM not in err
+    await connector.stop()
+
+
+def test_autobahn_does_not_print_every_retry() -> None:
+    txaio = pytest.importorskip("txaio")
+    from pipi_brain.bodies.ridk import autobahn_component
+
+    autobahn_component("ws://router", REALM)
+
+    assert txaio.get_global_log_level() == "critical"
 
 
 def test_the_session_adds_the_real_robot_only_with_a_realm(dev_config: LoadedConfig) -> None:

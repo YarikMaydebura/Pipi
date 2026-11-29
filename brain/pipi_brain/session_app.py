@@ -25,7 +25,7 @@ from types import MappingProxyType
 from typing import Any, Literal, Protocol
 
 from pipi_brain.bodies.alpha_mini import AlphaMiniBody, AlphaMiniSettings
-from pipi_brain.bodies.alpha_mini_moves import MoveLibrary, load_moves
+from pipi_brain.bodies.alpha_mini_moves import MoveLibrary, RobotFile, load_robot_file
 from pipi_brain.bodies.base import Body
 from pipi_brain.bodies.ridk import RidkConnector
 from pipi_brain.config import ConfigError, LoadedConfig
@@ -107,16 +107,34 @@ class RobotBodyHost:
         await self._server.stop()
 
 
-def load_robot_moves(loaded: LoadedConfig, motions: MotionLibrary) -> MoveLibrary:
-    """alpha_mini.yaml, checked against motions.yaml. Raises ConfigError."""
-    moves = load_moves(loaded.app.robot.moves_file)
+def load_robot_file_checked(loaded: LoadedConfig, motions: MotionLibrary) -> RobotFile:
+    """alpha_mini.yaml, checked against motions.yaml. Raises ConfigError.
+
+    Every move motions.yaml names must exist in `moves` or `lab_moves` (a typo stops the brain);
+    a lab move that is not switched on is fine: the body says it has no such move, and the
+    session skips it (Crocodile never picks its word).
+    """
+    robot_file = load_robot_file(loaded.app.robot.moves_file)
     used = (motions.resolve(name, AlphaMiniBody.name) for name in motions.names)
-    if missing := moves.missing(name for name in used if name is not None):
+    known = MoveLibrary(
+        {
+            name: steps
+            for library in (robot_file.lab_moves, robot_file.moves)
+            for name in library.names
+            if (steps := library.get(name)) is not None
+        }
+    )
+    if missing := known.missing(name for name in used if name is not None):
         raise ConfigError(
             f"motions.yaml names Alpha Mini moves that are not in "
             f"{loaded.app.robot.moves_file}: {', '.join(missing)}"
         )
-    return moves
+    return robot_file
+
+
+def load_robot_moves(loaded: LoadedConfig, motions: MotionLibrary) -> MoveLibrary:
+    """The moves the real robot plays (see ``load_robot_file_checked``). Raises ConfigError."""
+    return load_robot_file_checked(loaded, motions).moves
 
 
 BlinkFactory = Callable[[GamesConfig], tuple[BlinkDetector | None, str]]
@@ -149,14 +167,16 @@ def default_body_host(
     realm = loaded.secrets.ridk_realm
     if realm is None:
         return server
-    moves = load_robot_moves(loaded, load_game_setup(app.games).motions)
+    robot_file = load_robot_file_checked(loaded, load_game_setup(app.games).motions)
     robot_log = log_for(AlphaMiniBody.name)
     settings = AlphaMiniSettings(
         call_timeout_s=app.robot.ridk_call_timeout_s,
         stop_timeout_s=app.bodies.stop_timeout_s,
         speech_s_per_char=app.bodies.caption_s_per_char,
+        voice=robot_file.voice,
+        move_set=robot_file.move_set,
     )
-    robot = AlphaMiniBody(moves, settings, log=robot_log)
+    robot = AlphaMiniBody(robot_file.moves, settings, log=robot_log)
     connector = RidkConnector(app.robot.ridk_url, realm.get_secret_value(), robot, log=robot_log)
     return RobotBodyHost(server, robot, connector)
 
