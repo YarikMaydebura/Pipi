@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import sys
 from pathlib import Path
 
@@ -98,3 +99,24 @@ def test_the_pet_never_inherits_electron_run_as_node() -> None:
     env = start.pet_environment({"ELECTRON_RUN_AS_NODE": "1", "PATH": "/bin"})
 
     assert "ELECTRON_RUN_AS_NODE" not in env and env["PATH"] == "/bin"
+
+
+def test_the_brain_counts_as_up_once_its_web_server_answers_http() -> None:
+    import urllib.error
+
+    asked: list[str] = []
+
+    def answers(url: str, timeout: float) -> object:
+        asked.append(url)
+        return contextlib.nullcontext()
+
+    def refuses(url: str, timeout: float) -> object:
+        raise urllib.error.URLError("connection refused")
+
+    def needs_token(url: str, timeout: float) -> object:
+        raise urllib.error.HTTPError(url, 401, "token", {}, None)  # type: ignore[arg-type]
+
+    assert start.brain_is_up(8766, opener=answers)
+    assert asked == ["http://127.0.0.1:8766/fake-robot/"]  # a real HTTP request, not a bare knock
+    assert not start.brain_is_up(8766, opener=refuses)
+    assert start.brain_is_up(8766, opener=needs_token)  # it answered: it is up

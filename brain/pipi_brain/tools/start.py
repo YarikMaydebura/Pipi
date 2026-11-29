@@ -22,13 +22,14 @@ import contextlib
 import os
 import shutil
 import signal
-import socket
 import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 import webbrowser
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -192,11 +193,26 @@ def _start_pet(step: Step) -> subprocess.Popen[bytes]:
     )
 
 
+def brain_is_up(port: int, *, opener: Callable[..., object] = urllib.request.urlopen) -> bool:
+    """True once the brain's web server answers a real HTTP request (any status).
+
+    A bare TCP knock (connect + close) made the brain's websocket server print a long
+    "opening handshake failed" traceback in the experimenter's terminal.
+    """
+    try:
+        with opener(f"http://127.0.0.1:{port}/fake-robot/", timeout=1):  # type: ignore[attr-defined]
+            return True
+    except urllib.error.HTTPError:  # it answered (e.g. the WoZ panel wants its token): it is up
+        return True
+    except (urllib.error.URLError, OSError):
+        return False
+
+
 def _open_when_up(port: int, urls: list[str]) -> None:
     """Open the browser tabs as soon as the brain's web server answers."""
     deadline = time.monotonic() + WAIT_FOR_BRAIN_S
     while time.monotonic() < deadline:
-        with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", port), 1):
+        if brain_is_up(port):
             for url in urls:
                 webbrowser.open(url)
             return
