@@ -250,6 +250,52 @@ textarea {
   background: var(--down);
 }
 
+/* "Stop talking": the everyday interruption. Calmer than the emergency stop, same one tap. */
+.hush {
+  display: grid;
+  gap: 2px;
+  min-height: var(--touch);
+  padding: 8px 18px;
+  border: 2px solid var(--pipi);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--pipi) 14%, var(--surface));
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+
+.hush-main {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hush-sub {
+  color: var(--text-dim);
+  font-size: var(--text-xs);
+}
+
+.hush:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pipi) 26%, var(--surface));
+}
+
+.hush:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.hush:focus-visible {
+  outline-color: var(--pipi);
+}
+
+.hush:disabled {
+  filter: grayscale(0.85) brightness(0.6);
+  cursor: not-allowed;
+}
+
 .estop {
   display: grid;
   gap: 2px;

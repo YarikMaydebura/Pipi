@@ -274,6 +274,13 @@ async def _emergency_stop(ctl: SessionController, command: WozCommand) -> Comman
     return OK
 
 
+async def _hush(ctl: SessionController, command: WozCommand) -> CommandOutcome:
+    """The WoZ "Stop talking": the current line stops on the active body; the phase goes on."""
+    if not ctl.voice.hush("woz"):
+        return _fail("Pipi is not talking right now")
+    return OK
+
+
 ACTIONS: dict[str, Action] = {
     "start_session": _start_session,
     "next_phase": _next_phase,
@@ -291,5 +298,6 @@ ACTIONS: dict[str, Action] = {
     "pause": _pause,
     "resume": _resume,
     "emergency_stop": _emergency_stop,
+    "hush": _hush,
     "end_session": _end_session,
 }

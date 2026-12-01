@@ -6,8 +6,14 @@ phase continues with its default. Empty or failed transcripts get ONE clarificat
 ("Sorry, could you say that again?"), then the phase default. WoZ pause freezes listening.
 
 ``reply`` asks the LLM for a JSON turn (persona, body, phase, memory, recent turns), applies
-memory updates and speaks the answer. Reuses the M1 pieces: ``build_messages``,
-``DialogueEngine`` (retry + fallback line), ``Memory``, STT with ``timed_call``.
+memory updates and speaks the answer (sentence by sentence, see ``Voice.say(split=True)``).
+The participant may talk over that answer (barge-in, ``Voice.say(interruptible=True)``): Pipi
+stops and the next ``listen`` gets what they are saying.
+If the answer to something the participant said is not ready ``dialogue.filler_after_ms``
+after they stopped talking, Pipi says ONE short cached filler ("Hmm, let me think.") and
+keeps the thinking eyes on (``filler`` event). Never in a game: games do not use ``reply``.
+Reuses the M1 pieces: ``build_messages``, ``DialogueEngine`` (retry + fallback line),
+``Memory``, STT with ``timed_call``.
 """
 
 from __future__ import annotations
@@ -18,6 +24,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
+from pipi_brain.dialogue.llm import DialogueResult
 from pipi_brain.dialogue.prompts import build_messages
 from pipi_brain.dialogue.schemas import DialogueTurn
 from pipi_brain.phases.clock import cancel_and_wait
@@ -130,7 +137,15 @@ async def reply(
         user_text=user_text,
     )
     values = dict(fallback_values or {})
-    result = await ctx.dialogue.respond(messages, ctx.line(fallback_line, **values))
+    answer = asyncio.ensure_future(
+        ctx.dialogue.respond(messages, ctx.line(fallback_line, **values))
+    )
+    try:
+        if heard is not None:
+            await _filler_while_waiting(ctx, answer, heard)
+        result = await answer
+    finally:
+        await cancel_and_wait([answer])  # a WoZ interrupt must not leave the LLM call running
     for attempt, error in enumerate(result.errors, start=1):
         ctx.log(
             "llm_error",
@@ -157,11 +172,45 @@ async def reply(
         llm_attempts=result.attempts,
     )
     # A fallback line filled with session details (a game moment) is not worth caching.
-    await ctx.voice.say(turn.say, meta, cacheable=result.fallback_used and not values)
+    # Only a live LLM answer is spoken sentence by sentence; fixed lines stay one `speak`.
+    await ctx.voice.say(
+        turn.say,
+        meta,
+        cacheable=result.fallback_used and not values,
+        split=not result.fallback_used,
+        interruptible=True,  # barge-in: only in the phases audio.barge_in allows
+    )
     return turn
 
 
 # --- helpers -------------------------------------------------------------------------------
+
+
+async def _filler_while_waiting(
+    ctx: PhaseContext, answer: asyncio.Future[DialogueResult], heard: Heard
+) -> None:
+    """ONE short filler line if ``answer`` is not ready ``filler_after_ms`` after the
+    participant stopped talking (``heard.start``; the transcription time already counts)."""
+    after_ms = ctx.app.dialogue.filler_after_ms
+    options = ctx.content.fillers(ctx.state.persona)
+    if after_ms is None or not options or ctx.state.phase.startswith("GAME"):
+        return
+    already_s = time.perf_counter() - heard.start  # STT time since the end of speech
+    started = ctx.clock.now()
+    timer = asyncio.ensure_future(ctx.clock.sleep(max(0.0, after_ms / 1000 - already_s)))
+    try:
+        await asyncio.wait({answer, timer}, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        await cancel_and_wait([timer])
+    if answer.done():
+        return
+    text = options[ctx.state.fillers_said % len(options)]  # in turn: never twice in a row
+    ctx.state.fillers_said += 1
+    waited_ms = round((already_s + ctx.clock.now() - started) * 1000)
+    ctx.log("filler", {"text": text, "waited_ms": waited_ms, "line_id": "filler"})
+    await ctx.voice.say(text, SayMeta(line_id="filler", expression="thinking"), cacheable=True)
+    if not answer.done():
+        await ctx.bodies.set_eyes("thinking")  # still waiting: keep looking thoughtful
 
 
 def _user_turn(ctx: PhaseContext, text: str, *, input_mode: str, **extra: object) -> None:

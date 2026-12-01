@@ -150,7 +150,10 @@ def _tts_voice(loaded: LoadedConfig) -> Synthesize:
         raise ConfigError("--tts needs OPENAI_API_KEY in .env")
     app = loaded.app
     tts = OpenAITextToSpeech(
-        create_openai_client(api_key), model=app.models.tts, voice=app.models.tts_voice
+        create_openai_client(api_key),
+        model=app.models.tts,
+        voice=app.models.tts_voice,
+        instructions=app.models.tts_instructions,
     )
 
     async def speak(text: str) -> SpeechAudio:

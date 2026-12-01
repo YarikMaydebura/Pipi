@@ -19,6 +19,7 @@ from pipi_brain.dialogue.content import DialogueContent
 from pipi_brain.games.config import CrocodileWord, load_games_config
 from pipi_brain.games.crocodile import (
     CrocodileRobot,
+    asks_for_help,
     build_judge_messages,
     build_pick_messages,
     judge_by_keywords,
@@ -199,7 +200,7 @@ async def test_hint_after_two_wrong_and_reveal_after_three(fx: Fixtures) -> None
 async def test_llm_failure_falls_back_to_the_keyword_lists(fx: Fixtures) -> None:
     table = await table_for(
         fx,
-        script=[("a plane?", 1), ("no idea", 1), ("an eagle", 1)],
+        script=[("a plane?", 1), ("a car", 1), ("an eagle", 1)],
         llm=[RuntimeError("down"), "{ not json"],
         crocodile={"keyword_shortcut": False},
     )
@@ -248,7 +249,9 @@ async def test_reveal_after_thirty_seconds_with_the_motion_repeated(fx: Fixtures
 
 
 async def test_pipi_never_speaks_while_acting(fx: Fixtures) -> None:
-    """The hard rule: from the first acting motion to the reveal, not one word."""
+    """The hard rule: never a word while a motion acts or while Pipi listens for guesses.
+    Only the short fixed reactions after a guess (they end the acting motion first: a head
+    shake / nod plays before the line) and the hint, never the answer itself."""
     unclear = Utterance(np.zeros(1600, dtype=np.float32), 16000, 0.0, 0.1, False)
     table = await table_for(
         fx,
@@ -257,15 +260,25 @@ async def test_pipi_never_speaks_while_acting(fx: Fixtures) -> None:
         llm=[verdict(False), verdict(False, close=True), verdict(False)],
     )
     table.s.stt.answers = ["", RuntimeError("stt down")]  # empty transcript, then a failure
-    spoken_before = len(table.s.tts.texts)
     await table.play(GAME)
     acting = acting_calls(table)
-    assert [call for call in acting if call[0] in ("speak", "caption")] == []
+    spoken = [call[1] for call in acting if call[0] == "speak"]
+    assert spoken == ["Nope!", "Ooh, so close!", "Here's a hint: It's an animal!"]
+    assert not any("bird" in str(text).casefold() for text in spoken)
+    for i, call in enumerate(acting):  # every line comes right after a reaction motion
+        if call[0] == "speak":
+            assert acting[i - 1][0] in ("motion", "eyes") and acting[i - 1][1] != "act_bird"
     assert len(acting) > 8  # eyes and motions kept going the whole time
     # no "could you say that again?" and no re-prompt during the round either
     lines = table.s.pipi_lines()
-    assert lines == ["crocodile_rules", "crocodile_watch", "crocodile_reveal"]
-    assert len(table.s.tts.texts) - spoken_before == 3
+    assert lines == [
+        "crocodile_rules",
+        "crocodile_watch",
+        "crocodile_wrong_1",
+        "crocodile_close_1",
+        "crocodile_hint",
+        "crocodile_reveal",
+    ]
     assert table.s.data("game_rule_blocked") == []  # the game itself never even tried
     assert len(table.s.data("stt_error")) == 1 and table.s.data("clarification")
     assert table.rounds()[0]["inputs"]["wrong_guesses"] == 3  # unclear sounds are not guesses
@@ -317,11 +330,8 @@ async def test_words_never_repeat_in_a_session(fx: Fixtures) -> None:
     outcome = await table.play(GAME)  # the WoZ starts it anyway: Pipi says it cannot
     assert outcome.result == "unavailable"
     registry = table.s.ctl.registry
-    assert registry.available(table.ctx.capabilities) == (
-        registry.implementation("quick_draw"),
-        registry.implementation("staring"),
-        registry.implementation("rps_arms"),
-    )
+    available = registry.available(table.ctx.capabilities)
+    assert game not in available and registry.implementation("staring") in available
 
 
 async def test_llm_picks_among_the_unused_words_only(fx: Fixtures) -> None:
@@ -382,3 +392,123 @@ async def test_a_word_whose_move_the_body_does_not_have_is_never_picked(fx: Fixt
     assert game is not None and not game.can_play()  # robot was acted: nothing left here
     table.s.robot.has_move = lambda move: False  # type: ignore[attr-defined]
     assert "acting_motions" not in capabilities(table.s.ctl.ctx)
+
+
+# --- reactions, hints and "I don't know" (Nov 29 feedback) --------------------------------------
+
+
+def test_help_requests_are_recognised_but_a_named_answer_wins() -> None:
+    words = ("i don't know", "no idea", "hint", "don't understand", "give up")
+    assert asks_for_help("I don’t know", words)  # curly apostrophe from speech-to-text
+    assert asks_for_help("Sorry, I don't understand.", words)
+    assert asks_for_help("can I get a hint?", words)
+    assert not asks_for_help("a hinterland?", words)  # whole words only
+    assert not asks_for_help("a fish", words)
+
+
+async def test_every_wrong_guess_gets_a_short_varied_reaction(fx: Fixtures) -> None:
+    table = await table_for(
+        fx,
+        script=[("a car", 1), ("a plane", 1), ("a bird", 1)],
+        llm=[verdict(False), verdict(False, close=True)],
+        crocodile={"hint_after_wrong": 3, "max_wrong_guesses": 3},
+    )
+    await table.play(GAME)
+    assert table.s.pipi_lines() == [
+        "crocodile_rules",
+        "crocodile_watch",
+        "crocodile_wrong_1",  # "Nope!" + head shake
+        "crocodile_close_1",  # "Ooh, so close!" + nod
+        "crocodile_correct",
+    ]
+    assert "Nope!" in table.s.pipi_said() and "Ooh, so close!" in table.s.pipi_said()
+    motions = [arg for kind, arg in acting_calls(table) if kind == "motion"]
+    assert motions == ["act_bird", "shake_head", "act_bird", "nod", "act_bird"]
+    (round_,) = table.rounds()
+    assert [(r["line"], r["after"]) for r in round_["inputs"]["reactions"]] == [
+        ("crocodile_wrong_1", "wrong"),
+        ("crocodile_close_1", "close"),
+    ]
+    assert round_["inputs"]["hints"] == [] and round_["inputs"]["help_requests"] == []
+
+
+async def test_wrong_reactions_rotate_across_rounds(fx: Fixtures) -> None:
+    table = await table_for(
+        fx,
+        script=[("a car", 1), ("a tree", 1), ("bird", 1), ("a cat", 3), ("boxer", 1)],
+        llm=[verdict(False)] * 3,
+        crocodile={"rounds_study": 2, "hint_after_wrong": 3, "max_wrong_guesses": 3},
+    )
+    await table.play(GAME)
+    reactions = [line for line in table.s.pipi_lines() if line.startswith("crocodile_wrong")]
+    assert reactions == ["crocodile_wrong_1", "crocodile_wrong_2", "crocodile_wrong_3"]
+
+
+async def test_i_dont_know_gets_the_hint_first_then_the_answer(fx: Fixtures) -> None:
+    table = await table_for(fx, script=[("I don't understand", 1), ("no idea, sorry", 2)])
+    await table.play(GAME)
+    said = table.s.pipi_said()
+    assert "Here's a hint: It's an animal!" in said
+    assert said[-1] == "No worries! I was a bird!"
+    assert table.s.chat.calls == []  # neither was sent to the guess judge
+    (round_,) = table.rounds()
+    inputs = round_["inputs"]
+    assert round_["result"] == "revealed" and inputs["reveal_reason"] == "gave_up"
+    assert inputs["guesses"] == [] and inputs["wrong_guesses"] == 0  # not guesses
+    assert [(h["text"], h["action"]) for h in inputs["help_requests"]] == [
+        ("I don't understand", "hint"),
+        ("no idea, sorry", "reveal"),
+    ]
+    assert [(h["reason"], h["line"]) for h in inputs["hints"]] == [("asked", "crocodile_hint")]
+    assert inputs["hint_given"] is True
+    motions = [arg for kind, arg in acting_calls(table) if kind == "motion"]
+    assert motions == ["act_bird", "idle", "act_bird"]  # stand still, hint, act again
+
+
+async def test_the_hint_comes_by_itself_after_two_wrong_guesses(fx: Fixtures) -> None:
+    table = await table_for(
+        fx, script=[("a fish", 1), ("a tree", 1), ("an eagle", 1)], llm=[verdict(False)] * 2
+    )
+    await table.play(GAME)
+    lines = table.s.pipi_lines()
+    assert lines[2:] == [
+        "crocodile_wrong_1",
+        "crocodile_wrong_2",
+        "crocodile_hint",
+        "crocodile_correct",
+    ]
+    hints = table.rounds()[0]["inputs"]["hints"]
+    assert [h["reason"] for h in hints] == ["wrong_guesses"]
+
+
+async def test_a_help_word_next_to_the_answer_is_a_correct_guess(fx: Fixtures) -> None:
+    table = await table_for(fx, script=[("I don't know, a bird?", 1)], llm=[verdict(True)])
+    await table.play(GAME)
+    assert table.rounds()[0]["result"] == "guessed"
+    assert table.rounds()[0]["inputs"]["guesses"][0]["method"] == "llm"  # "don't": LLM judges
+
+
+async def test_a_word_without_a_hint_says_watch_closely(fx: Fixtures) -> None:
+    loaded = fx[0]
+    words = load_game_setup(loaded.app.games).config.crocodile.words
+    bare = tuple(word.model_copy(update={"hint": None}) for word in words)
+    table = await table_for(fx, script=[("hint please", 1), ("bird", 1)], crocodile={"words": bare})
+    await table.play(GAME)
+    assert "Here's a hint: watch closely!" in table.s.pipi_said()
+    assert table.rounds()[0]["inputs"]["hints"][0]["line"] == "crocodile_hint_watch"
+
+
+def test_a_hint_that_gives_the_answer_away_is_rejected() -> None:
+    with pytest.raises(ValueError, match="gives the answer away"):
+        CrocodileWord(word="drummer", motion="act_drummer", synonyms=("drums",), hint="Drums!")
+    assert CrocodileWord(word="drummer", motion="act_drummer", hint="It's about music!").hint
+
+
+def test_every_hint_line_is_pre_synthesized(fx: Fixtures) -> None:
+    from .session_harness import make_session
+
+    s = make_session(*fx)
+    texts = s.ctl._game_line_texts()  # noqa: SLF001 - the prewarm list itself
+    assert "Here's a hint: It's about music!" in texts
+    hints = [w.hint for w in s.ctl.games.config.crocodile.words if w.hint]
+    assert len(texts) == len(hints)

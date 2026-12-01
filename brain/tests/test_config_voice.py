@@ -25,9 +25,30 @@ def test_m1_defaults_from_base() -> None:
     assert app.audio.frame_samples == 512
     assert app.audio.gate_tail_ms == 300
     assert app.vad.engine == "silero"
-    assert app.vad.end_silence_ms == 700
+    assert app.vad.end_silence_ms == 550
     assert app.vad.max_utterance_s == 15
     assert app.timeouts.stt_s == 6 and app.timeouts.llm_s == 6
+
+
+def test_voice_style_language_and_filler_defaults_from_base() -> None:
+    app = load_config(CONFIG_DIR / "dev.yaml").app
+    assert app.models.tts_voice == "sage"
+    assert app.models.tts_instructions is not None
+    assert app.models.tts_instructions.startswith("Voice: a friendly study buddy")
+    assert app.models.stt_language == "en"
+    assert app.dialogue.filler_after_ms is None  # off: it delayed every reply (Nov 29 run)
+    assert app.session.thinking_delay_ms <= 400
+
+
+def test_voice_style_and_filler_can_be_switched_off(tmp_config_dir: Path) -> None:
+    cfg = _write(
+        tmp_config_dir / "dev.yaml",
+        "extends: base.yaml\nmode: dev\nmodels:\n  tts_instructions: null\n"
+        "  stt_language: null\ndialogue:\n  filler_after_ms: null\n",
+    )
+    app = load_config(cfg).app
+    assert app.models.tts_instructions is None and app.models.stt_language is None
+    assert app.dialogue.filler_after_ms is None
 
 
 def test_new_paths_are_resolved_relative_to_the_config_file() -> None:
@@ -54,6 +75,9 @@ def test_8khz_uses_256_sample_frames(tmp_config_dir: Path) -> None:
         "vad:\n  model_url: http://insecure.example/model.onnx\n",
         "vad:\n  model_sha256: not-a-hash\n",
         "timeouts:\n  llm_s: 0\n",
+        "models:\n  tts_voice: robot\n",
+        "models:\n  stt_language: english\n",  # ISO-639-1 code, e.g. en
+        "dialogue:\n  filler_after_ms: 50\n",
     ],
 )
 def test_invalid_m1_values_are_rejected(tmp_config_dir: Path, override: str) -> None:

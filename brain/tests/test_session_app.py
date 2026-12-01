@@ -21,10 +21,12 @@ from pipi_brain.fakes import (
     FakeBody,
     FakeChatModel,
     FakeClock,
+    FakeSnapshotCamera,
     FakeSpeaker,
     FakeSpeechToText,
     FakeTextInput,
     FakeTextToSpeech,
+    FakeVisionModel,
 )
 from pipi_brain.games.config import GamesConfig
 from pipi_brain.games.setup import load_game_setup
@@ -227,7 +229,13 @@ async def test_session_loads_the_games_and_reports_the_bang_detector(
     )
     lines = (folder(loaded) / "events.jsonl").read_text("utf-8").splitlines()
     start = json.loads(lines[0])["data"]
-    assert start["games"]["built"] == ["crocodile_robot", "quick_draw", "staring", "rps_arms"]
+    assert start["games"]["built"] == [
+        "crocodile_robot",
+        "quick_draw",
+        "staring",
+        "rps_arms",
+        "reverse_crocodile",
+    ]
     assert start["games"]["bang_detector"] is False  # typed session: Enter is the bang
     assert start["components"]["bang_detector"].startswith("not used (no microphone)")
 
@@ -325,3 +333,85 @@ async def test_broken_games_file_stops_the_session_before_it_starts(
             emit=lambda _: None,
         )
     assert not host.started and not loaded.app.logging.dir.exists()  # nothing was started
+
+
+# --- Reverse Crocodile: webcam snapshots + gpt-5-nano vision ----------------------------------
+
+
+def _start_data(loaded: LoadedConfig) -> dict[str, Any]:
+    first = (folder(loaded) / "events.jsonl").read_text("utf-8").splitlines()[0]
+    return json.loads(first)["data"]  # type: ignore[no-any-return]
+
+
+async def test_snapshot_vision_is_built_reported_and_used_for_the_cues(
+    dev_config: LoadedConfig, tmp_path: Path
+) -> None:
+    loaded = config(dev_config, tmp_path)
+    made: list[int] = []
+
+    def vision(loaded_: LoadedConfig, games: GamesConfig) -> session_app.SnapshotVision:
+        made.append(games.reverse_crocodile.image_long_side_px)
+        return FakeSnapshotCamera(), FakeVisionModel(), "webcam snapshots + gpt-5-nano"
+
+    await run_session(
+        loaded,
+        SessionAppOptions(participant_id="P09", typed_input=True),
+        deps_factory=fake_deps(["/end"]),
+        body_host_factory=lambda *_: FakeHost(),
+        blink_factory=lambda games: (None, "not installed"),
+        vision_factory=vision,
+        emit=lambda _: None,
+    )
+    start = _start_data(loaded)
+    assert made == [512]  # games.yaml reverse_crocodile.image_long_side_px
+    assert start["games"]["snapshot_camera"] is True and start["games"]["vision_model"] is True
+    assert start["components"]["snapshot_vision"].startswith("webcam snapshots")
+    assert start["cue_checklist"]["robot_camera"] == "webcam"
+
+
+@pytest.mark.parametrize(
+    ("options", "status"),
+    [
+        (SessionAppOptions(typed_input=True, camera=False), "off (--no-camera)"),
+        (SessionAppOptions(typed_input=True, vision_llm=False), "off (no LLM in this session)"),
+    ],
+)
+async def test_no_camera_or_no_llm_never_builds_snapshot_vision(
+    dev_config: LoadedConfig, tmp_path: Path, options: SessionAppOptions, status: str
+) -> None:
+    loaded = config(dev_config, tmp_path)
+
+    def must_not_build(loaded_: LoadedConfig, games: GamesConfig) -> session_app.SnapshotVision:
+        raise AssertionError("snapshot vision must not be built")
+
+    await run_session(
+        loaded,
+        options,
+        deps_factory=fake_deps(["/end"]),
+        body_host_factory=lambda *_: FakeHost(),
+        blink_factory=lambda games: (None, "not installed"),
+        vision_factory=must_not_build,
+        emit=lambda _: None,
+    )
+    start = _start_data(loaded)
+    assert start["games"]["snapshot_camera"] is False and start["games"]["vision_model"] is False
+    assert start["components"]["snapshot_vision"].startswith(status)
+
+
+def test_build_snapshot_vision_needs_opencv_and_the_key(
+    monkeypatch: pytest.MonkeyPatch, dev_config: LoadedConfig
+) -> None:
+    games = load_game_setup(dev_config.app.games).config
+    monkeypatch.setattr(session_app, "opencv_installed", lambda: False)
+    assert session_app.build_snapshot_vision(dev_config, games)[:2] == (None, None)
+
+    monkeypatch.setattr(session_app, "opencv_installed", lambda: True)
+    no_key = replace(
+        dev_config, secrets=dev_config.secrets.model_copy(update={"openai_api_key": None})
+    )
+    camera, model, status = session_app.build_snapshot_vision(no_key, games)
+    assert (camera, model) == (None, None) and "OPENAI_API_KEY" in status
+
+    camera, model, status = session_app.build_snapshot_vision(dev_config, games)
+    assert camera is not None and model is not None  # nothing opened or called yet
+    assert "gpt-5-nano" in status and FAKE_API_KEY not in status

@@ -224,6 +224,7 @@ WozCommandName = Literal[
     "pause",
     "resume",
     "emergency_stop",
+    "hush",  # "Stop talking": silence Pipi now, the phase goes on (Pipi listens)
     "end_session",
 ]
 

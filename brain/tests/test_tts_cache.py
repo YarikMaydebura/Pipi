@@ -99,3 +99,29 @@ async def test_session_prewarms_and_plays_fixed_lines_from_the_cache(
     # no participant data on disk: lines with the name are never cached
     assert s.ctl.voice._cache is not None  # type: ignore[attr-defined]
     assert not s.ctl.voice._cache.path_for("Ta-da! Hi again, Lena!").exists()  # type: ignore[attr-defined]
+
+
+def test_key_depends_on_the_voice_style_instructions() -> None:
+    plain = cache_key("Hi", voice="sage", model="gpt-4o-mini-tts")
+    styled = cache_key("Hi", voice="sage", model="gpt-4o-mini-tts", instructions="Voice: warm.")
+    assert plain != styled
+    assert styled != cache_key(
+        "Hi", voice="sage", model="gpt-4o-mini-tts", instructions="Voice: calm."
+    )
+
+
+async def test_cache_with_instructions_never_reuses_unstyled_audio(tmp_path: Path) -> None:
+    tts = FakeTextToSpeech()
+    old, _ = cache(tmp_path / "tts", tts)
+    await old.get("Break time!")
+    styled = TtsCache(
+        tmp_path / "tts",
+        tts=tts,
+        model="gpt-4o-mini-tts",
+        voice="nova",
+        instructions="Voice: warm.",
+        timeout_s=1,
+        on_error=lambda kind, data: None,
+    )
+    assert not (await styled.get("Break time!")).from_cache
+    assert tts.texts == ["Break time!", "Break time!"]

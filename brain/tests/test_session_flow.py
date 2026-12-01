@@ -123,7 +123,9 @@ async def test_migration_choreography_is_exact(
     await s.run()
     moves = [c for c in shared if c[1] in ("activate", "deactivate", "motion", "speak")]
     announce = next(
-        i for i, c in enumerate(moves) if c[2] == "Break time! Watch me jump into my robot body."
+        i
+        for i, c in enumerate(moves)
+        if c[2] == "Break time! Hold on, I'm jumping into my robot body!"
     )
     assert moves[announce - 1] == ("desktop_pet", "motion", "signature_wave")
     assert moves[announce + 1] == ("desktop_pet", "deactivate", "jump_out")

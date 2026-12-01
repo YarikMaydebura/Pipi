@@ -315,6 +315,13 @@
     },
     {
       "type": "woz_command",
+      "id": "w-5",
+      "ts": 1700000000000,
+      "command": "hush",
+      "reason": "participant_request"
+    },
+    {
+      "type": "woz_command",
       "id": "w-4",
       "ts": 1700000000000,
       "command": "switch_robot_body",

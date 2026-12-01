@@ -2,8 +2,8 @@
 
 - ``KNOWN_GAMES``: all five games of the design (names, synonyms). Only what is *registered*
   is really built: M4 registers ``crocodile_robot`` and ``quick_draw`` (``games/setup.py``).
-  ``staring``, ``rps_arms`` and ``crocodile_human`` come in M6; until then they are known
-  (Pipi understands "the blinking game" and says it cannot play it yet) but never offered.
+  ``staring``, ``rps_arms`` and ``reverse_crocodile`` were added in M6. A known game that is
+  not registered is understood ("the blinking game") but never offered.
 - ``available(capabilities)``: the registered games whose requirements are met right now, or
   that have a fallback variant. Everything else is hidden from the menu.
 - ``match_keyword``: the keyword fallback map of the game menu (used when the LLM fails).
@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 
 from pipi_brain.games.base import Game, GameInfo
@@ -51,12 +51,23 @@ KNOWN_GAMES: tuple[GameInfo, ...] = (
         description="rock-paper-scissors shown with the arms",
     ),
     GameInfo(
-        "crocodile_human",
-        "you act, I guess",
-        ("my turn", "i act", "i'll act", "you guess", "i show"),
-        frozenset({"camera"}),
-        menu_phrase="you act and I guess",
-        description="the participant acts something out and Pipi guesses",
+        "reverse_crocodile",
+        "Reverse Crocodile",
+        (
+            "my turn",
+            "i act",
+            "i'll act",
+            "let me act",
+            "you guess",
+            "i show",
+            "reverse",
+            "reverse crocodile",
+            "reverse charades",
+            "you act i guess",
+        ),
+        frozenset({"snapshot_camera", "vision_llm"}),  # webcam snapshots + gpt-5-nano vision
+        menu_phrase="reverse Crocodile",  # "Okay, reverse Crocodile it is!"
+        description="the participant acts something out in front of the webcam and Pipi guesses",
     ),
 )
 
@@ -83,9 +94,22 @@ def contains_phrase(text: str, phrase: str) -> bool:
 
 
 class GameRegistry:
-    def __init__(self, known: tuple[GameInfo, ...] = KNOWN_GAMES) -> None:
+    def __init__(
+        self, known: tuple[GameInfo, ...] = KNOWN_GAMES, *, offered: Sequence[str] | None = None
+    ) -> None:
+        """``offered``: the game ids Pipi offers, in order (games.yaml ``offered``); None =
+        every registered game, in registration order."""
         self._known: dict[str, GameInfo] = {info.id: info for info in known}
         self._games: dict[str, Game] = {}
+        self._offered: tuple[str, ...] | None = tuple(offered) if offered is not None else None
+
+    @property
+    def offered(self) -> tuple[str, ...]:
+        """The ids Pipi may offer (registered or not; ``setup.check_offered`` checks that)."""
+        return self._offered if self._offered is not None else tuple(self._games)
+
+    def is_offered(self, game_id: str) -> bool:
+        return game_id in self.offered
 
     @property
     def known(self) -> Mapping[str, GameInfo]:
@@ -110,14 +134,19 @@ class GameRegistry:
         """Requirements met (or a fallback variant exists) and the game has something left."""
         return game.can_play() and (game.requires <= capabilities or game.has_fallback)
 
+    def offerable(self, game: Game, capabilities: frozenset[str]) -> bool:
+        """Offered (games.yaml) AND playable right now."""
+        return self.is_offered(game.id) and self.playable(game, capabilities)
+
     def available(self, capabilities: frozenset[str]) -> tuple[Game, ...]:
-        """The games the menu may offer right now, in registration order."""
-        return tuple(game for game in self._games.values() if self.playable(game, capabilities))
+        """The games Pipi may offer right now, in the order of ``offered``."""
+        games = (self._games.get(game_id) for game_id in self.offered)
+        return tuple(game for game in games if game and self.playable(game, capabilities))
 
     def match_keyword(self, text: str) -> str | None:
         """Game id mentioned in ``text`` (most specific match first), or None."""
-        # "I act" / "my turn" means crocodile_human, even though "act" is a crocodile word.
-        ordered = sorted(self._known.values(), key=lambda info: info.id != "crocodile_human")
+        # "I act" / "my turn" means reverse_crocodile, even though "act" is a crocodile word.
+        ordered = sorted(self._known.values(), key=lambda info: info.id != "reverse_crocodile")
         for info in ordered:
             if any(contains_phrase(text, word) for word in info.synonyms):
                 return info.id

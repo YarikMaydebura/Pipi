@@ -69,6 +69,7 @@ COMMAND_ARGS: Mapping[WozCommandName, tuple[Arg, ...]] = {
     "pause": (),
     "resume": (),
     "emergency_stop": (),
+    "hush": (),
     "end_session": (),
 }
 

@@ -1,6 +1,9 @@
 """Understanding what the participant wants to play (docs/GAMES.md §4).
 
-Two questions are answered here:
+Three questions are answered here:
+- in CHAT: "does the participant want to play right now?" -> ``chat_play_wish``. Keywords
+  first (games.yaml ``play_intent.words``: instant, no LLM); only a text with a weaker word
+  ("play", "game", ...) goes to a small LLM check; anything else is just chat.
 - the game menu: "What do you want to play next?" -> ``understand`` asks the LLM for the
   intent JSON ``{"action", "game", "say"}`` (validated); if the LLM fails, or does not get it
   while a keyword clearly does, the keyword map decides (``keyword_intent``).
@@ -20,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from pipi_brain.dialogue.schemas import parse_model
 from pipi_brain.games.base import ChatMessage, GameContext, GameInfo
+from pipi_brain.games.config import PlayIntentConfig
 from pipi_brain.games.registry import KNOWN_GAMES, GameRegistry, contains_phrase
 
 IntentAction = Literal["start_game", "list_games", "clarify", "stop", "unknown"]
@@ -232,3 +236,90 @@ async def between_rounds(
     if intent.action == "start_game" and intent.game != current:
         return BetweenRounds("another_game", "llm", intent.game)
     return BetweenRounds("continue", "llm")
+
+
+# --- CHAT: "let's play!" -----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PlayWish:
+    """The participant wants to play now; ``game``: the game they named (any known id)."""
+
+    game: str | None
+    method: Literal["keyword", "llm"]
+
+
+class PlayCheck(BaseModel):
+    """The JSON of the CHAT play check. An unknown game id counts as no game."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    wants_game: bool
+    game: str | None = None
+
+    @field_validator("game", mode="before")
+    @classmethod
+    def _known_game(cls, value: Any) -> Any:
+        return value if value in GAME_IDS else None
+
+
+def parse_play_check(raw: str) -> PlayCheck:
+    return parse_model(raw, PlayCheck)
+
+
+def _plain(text: str) -> str:
+    """Speech-to-text may write "let’s" with a curly apostrophe."""
+    return text.replace("’", "'")
+
+
+def keyword_play_wish(
+    text: str, registry: GameRegistry, config: PlayIntentConfig
+) -> PlayWish | None:
+    """A clear "let's play (crocodile)!" by keyword, or None."""
+    plain = _plain(text)
+    if not _has_any(plain, config.words):
+        return None
+    return PlayWish(registry.match_keyword(plain), "keyword")
+
+
+def might_want_to_play(text: str, config: PlayIntentConfig) -> bool:
+    """A weaker word ("play", "game") that is worth one LLM check."""
+    return _has_any(_plain(text), config.maybe_words)
+
+
+def build_play_check_messages(text: str, *, available: Sequence[GameInfo]) -> list[ChatMessage]:
+    games = "\n".join(
+        f"- {info.id}: {info.display_name} ({info.description})" for info in available
+    )
+    system = (
+        "Pipi, a small robot study companion, is chatting with a participant during a short "
+        "break; games come later. Decide if the participant's message asks to play a game "
+        'with Pipi NOW ("let\'s play", "can we do a game?", "crocodile!"). Talking about '
+        'games they play elsewhere ("I play Valorant", "I like board games") is NOT a wish '
+        f"to play now.\nGames Pipi can play:\n{games or '- (none)'}\n"
+        "Return ONLY valid JSON (no markdown, no extra text): "
+        f'{{"wants_game": true or false, "game": one of {list(GAME_IDS)} or null}}\n'
+        "- game: only if they named or described one; otherwise null."
+    )
+    return [{"role": "system", "content": system}, {"role": "user", "content": text}]
+
+
+async def chat_play_wish(
+    ctx: GameContext,
+    text: str,
+    *,
+    registry: GameRegistry,
+    available: Sequence[GameInfo],
+    config: PlayIntentConfig,
+) -> PlayWish | None:
+    """Keywords first; the LLM only for a weaker word; None = just chat (also on LLM failure)."""
+    by_keyword = keyword_play_wish(text, registry, config)
+    if by_keyword is not None:
+        return by_keyword
+    if not (config.llm_check and might_want_to_play(text, config)):
+        return None
+    messages = build_play_check_messages(text, available=available)
+    answer = await ctx.ask_json(messages, parse_play_check, purpose="play_intent")
+    if answer is None or not answer.wants_game:
+        return None
+    return PlayWish(answer.game, "llm")

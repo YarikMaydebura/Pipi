@@ -262,10 +262,9 @@ async def test_games_commands(
     await s.until_phase("CHAT")
     unknown = await s.woz("start_game", game="chess")
     assert not unknown.ok and "quick_draw" in (unknown.error or "")
-    for unbuilt in ("crocodile_human",):  # M6 stretch goal: a clear error, no game
-        refused = await s.woz("start_game", game=unbuilt)
-        assert not refused.ok and "not built yet" in (refused.error or "")
-        assert "crocodile_robot, quick_draw, staring, rps_arms" in (refused.error or "")
+    renamed = await s.woz("start_game", game="crocodile_human")  # now reverse_crocodile
+    assert not renamed.ok and "unknown game" in (renamed.error or "")
+    assert "reverse_crocodile" in (renamed.error or "")
     assert s.ctl.state.phase == "CHAT" and s.ctl.state.chosen_game is None
     assert (await s.woz("start_game", game="quick_draw")).ok
     await s.until_phase("GAME_CHOSEN")

@@ -12,7 +12,13 @@ from pipi_brain.bodies.alpha_mini_moves import load_robot_file
 from pipi_brain.config import ConfigError, LoadedConfig, load_config
 from pipi_brain.games.config import GamesConfig, load_games_config
 from pipi_brain.games.motions import BODIES, load_motions
-from pipi_brain.games.setup import build_registry, check_motions, check_session, load_game_setup
+from pipi_brain.games.setup import (
+    build_registry,
+    check_motions,
+    check_offered,
+    check_session,
+    load_game_setup,
+)
 
 from .conftest import CONFIG_DIR
 
@@ -117,6 +123,11 @@ def test_every_crocodile_word_has_a_motion_the_fake_robot_can_play() -> None:
         (lambda d: d["crocodile"].update(hint_after_wrong=9), "hint_after_wrong"),
         (lambda d: d.update(typo_key=1), "typo_key"),
         (lambda d: d["crocodile"]["words"][0].update(motion="Act Bird"), "motion"),
+        (lambda d: d["crocodile"]["words"][0].update(hint="Flying!"), "gives the answer away"),
+        (lambda d: d["crocodile"].update(help_words=[]), "help_words"),
+        (lambda d: d.update(offered=["staring", "staring"]), "twice"),
+        (lambda d: d.update(offered=[]), "offered"),
+        (lambda d: d["play_intent"].update(words=[]), "words"),
     ],
 )
 def test_invalid_games_yaml_is_rejected(tmp_path: Path, change: Any, message: str) -> None:
@@ -205,12 +216,11 @@ def test_setup_registers_only_the_built_games(dev_config: LoadedConfig) -> None:
         "quick_draw",
         "staring",
         "rps_arms",
+        "reverse_crocodile",
     ]
-    for unbuilt in ("crocodile_human",):
-        assert setup.registry.info(unbuilt) is not None  # known ...
-        assert setup.registry.implementation(unbuilt) is None  # ... but not built
+    assert setup.registry.info("crocodile_human") is None  # renamed: reverse_crocodile
     check_session(setup, dev_config.app.session)
-    bad = dev_config.app.session.model_copy(update={"default_game": "crocodile_human"})
+    bad = dev_config.app.session.model_copy(update={"default_game": "chess"})
     with pytest.raises(ConfigError, match="default_game"):
         check_session(setup, bad)
     bad = dev_config.app.session.model_copy(update={"first_game": "chess"})
@@ -240,3 +250,33 @@ def test_dev_break_is_long_enough_for_the_real_games() -> None:
     )
     worst_case = dev.session.chat_max_s + crocodile + dev.session.game_menu_s + duel
     assert dev.timers.break_max_s is not None and dev.timers.break_max_s >= worst_case
+
+
+def test_the_robot_offers_no_duel_and_no_rock_paper_scissors() -> None:
+    """The real Alpha Mini cannot show eye colours or hand shapes (Nov 29): both games stay
+    built (WoZ, tests) but Pipi never offers them."""
+    config = load_games_config(CONFIG_DIR / "games.yaml")
+    assert config.offered[0] == "crocodile_robot" and "staring" in config.offered
+    assert "quick_draw" not in config.offered and "rps_arms" not in config.offered
+    registry = build_registry(config)
+    assert registry.implementation("quick_draw") and registry.implementation("rps_arms")
+    everything = frozenset({"speech", "motions", "acting_motions", "microphone", "bang_detector"})
+    assert "quick_draw" not in [game.id for game in registry.available(everything)]
+    every_word_has_a_hint = all(word.hint for word in config.crocodile.words)
+    assert every_word_has_a_hint
+
+
+def test_offered_games_must_be_built(dev_config: LoadedConfig) -> None:
+    config = load_game_setup(dev_config.app.games).config
+    registry = build_registry(config.model_copy(update={"offered": ("crocodile_robot", "chess")}))
+    with pytest.raises(ConfigError, match="not built: chess"):
+        check_offered(registry)
+    check_offered(build_registry(config))  # the real games.yaml is fine
+
+
+def test_the_default_game_must_be_offered(dev_config: LoadedConfig) -> None:
+    setup = load_game_setup(dev_config.app.games)
+    check_session(setup, dev_config.app.session)  # staring: offered
+    duel = dev_config.app.session.model_copy(update={"default_game": "quick_draw"})
+    with pytest.raises(ConfigError, match="default_game is 'quick_draw'.*offers only"):
+        check_session(setup, duel)

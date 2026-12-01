@@ -168,8 +168,8 @@ async def test_fallback_lines_carry_the_game_moment_when_the_llm_fails(fx: Fixtu
     s.chat.default = "{ broken"  # every LLM answer of this session is invalid
     await run_from(s, "GAME_CROCODILE")
     said = s.pipi_said()
-    assert f"{DUEL_MOMENT} Okay, back to your text. See you on the screen!" in said
-    assert f"I'm back on your screen! {BIRD_MOMENT} Good luck with the questions." in said
+    assert f"{DUEL_MOMENT} Okay, back to your text. I'm jumping back onto your screen!" in said
+    assert f"Hop! Back on your screen! {BIRD_MOMENT} Good luck with the questions." in said
     lines = s.pipi_lines()
     assert "robot_goodbye_game" in lines and "return_fallback_game" in lines
     # ... and the games themselves ran on their fallbacks
@@ -198,7 +198,7 @@ async def test_only_one_game_moment_gives_return_the_plain_line(fx: Fixtures) ->
     s.chat.default = "{ broken"
     await run_from(s, "GAME_MENU")
     said = s.pipi_said()
-    assert f"{DUEL_MOMENT} Okay, back to your text. See you on the screen!" in said
+    assert f"{DUEL_MOMENT} Okay, back to your text. I'm jumping back onto your screen!" in said
     assert "return_fallback" in s.pipi_lines()  # nothing different to recall
 
 
@@ -289,7 +289,7 @@ async def test_menu_keyword_fallback_when_the_llm_fails(fx: Fixtures) -> None:
 
 async def test_menu_explains_a_game_it_cannot_play_yet(fx: Fixtures) -> None:
     s = await menu(
-        fx, ["my turn to act", "okay, the duel"], [intent("start_game", "crocodile_human"), "{"]
+        fx, ["my turn to act", "okay, the duel"], [intent("start_game", "reverse_crocodile"), "{"]
     )
     assert (
         "I can't play that one yet. How about Crocodile, a duel, a staring contest "
@@ -298,7 +298,7 @@ async def test_menu_explains_a_game_it_cannot_play_yet(fx: Fixtures) -> None:
     first, second = s.data("game_choice")
     assert first == {
         "heard": "my turn to act",
-        "game": "crocodile_human",
+        "game": "reverse_crocodile",  # no webcam in this session: cannot play it now
         "method": "llm",
         "available": False,
     }
@@ -486,12 +486,15 @@ async def test_session_start_lists_the_games(fx: Fixtures) -> None:
     await s.woz("end_session")
     await task
     assert s.data("session_start")[0]["games"] == {
-        "built": ["crocodile_robot", "quick_draw", "staring", "rps_arms"],
+        "built": ["crocodile_robot", "quick_draw", "staring", "rps_arms", "reverse_crocodile"],
+        "offered": ["crocodile_robot", "quick_draw", "staring", "rps_arms"],  # ALL_GAMES
         "first_game": "crocodile_robot",
         "default_game": "quick_draw",
         "good_sport": True,
         "bang_detector": True,
         "blink_detector": False,
+        "snapshot_camera": False,
+        "vision_model": False,
     }
 
 

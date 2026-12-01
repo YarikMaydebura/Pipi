@@ -106,11 +106,33 @@ class TimersConfig(_Section):
     silence_reprompt_s: int = Field(gt=0)
 
 
+TtsVoice = Literal[
+    "alloy",
+    "ash",
+    "ballad",
+    "cedar",
+    "coral",
+    "echo",
+    "fable",
+    "marin",
+    "nova",
+    "onyx",
+    "sage",
+    "shimmer",
+    "verse",
+]  # the built-in voices of gpt-4o-mini-tts
+
+
 class ModelsConfig(_Section):
     dialogue: str
     stt: str
     tts: str
-    tts_voice: Literal["alloy", "echo", "fable", "onyx", "nova", "shimmer"]
+    tts_voice: TtsVoice
+    # gpt-4o-mini-tts speaking style ("Voice: ... Tone: ..."); None = the voice's plain style.
+    # Part of the TTS cache key, so changing it never replays old audio.
+    tts_instructions: str | None = Field(default=None, min_length=1, max_length=2000)
+    # language the participant speaks (ISO-639-1), sent to gpt-4o-mini-transcribe; None = guess
+    stt_language: str | None = Field(default="en", pattern=r"^[a-z]{2}$")
 
     @field_validator("dialogue", "stt", "tts")
     @classmethod
@@ -159,6 +181,35 @@ class DialogueConfig(_Section):
     max_output_tokens: int = Field(ge=64, le=8000)  # includes the model's reasoning tokens
     history_turns: int = Field(ge=0, le=50)  # recent turns sent as context
     llm_retries: int = Field(ge=0, le=3)  # extra attempts after invalid JSON / error
+    # a reply still not ready this long after the participant stopped talking -> ONE short
+    # cached filler line ("Hmm, let me think."); None = never
+    filler_after_ms: int | None = Field(default=None, ge=200, le=5000)
+
+
+# Phases where the participant may interrupt Pipi (barge-in, click on Pipi). Games and
+# migrations are never interruptible: their lines and timed listens must finish.
+INTERRUPTIBLE_PHASES = frozenset({"GREETING", "FOCUS", "CHAT", "RETURN"})
+
+
+class BargeInConfig(_Section):
+    """Talking over Pipi stops Pipi (docs/INTERACTION_FLOW.md §3, speech/barge_in.py)."""
+
+    enabled: bool  # false = half-duplex as before (the WoZ "Stop talking" still works)
+    margin_db: float = Field(ge=0, le=40)  # participant must be this much louder than the echo
+    floor_db: float = Field(le=0)  # the echo level is never assumed lower than this (dBFS)
+    calibrate_ms: int = Field(ge=0, le=3000)  # echo measured at the start of each playback
+    min_speech_ms: int = Field(ge=32, le=3000)  # this much loud speech = barge-in
+    click_to_hush: bool  # a click on the pet's Pipi while it speaks stops it (same phases)
+    phases: tuple[str, ...]  # only these phases (subset of INTERRUPTIBLE_PHASES)
+
+    @field_validator("phases")
+    @classmethod
+    def _conversational_only(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        wrong = sorted(set(value) - INTERRUPTIBLE_PHASES)
+        if wrong:
+            allowed = ", ".join(sorted(INTERRUPTIBLE_PHASES))
+            raise ValueError(f"barge-in is not allowed in {', '.join(wrong)} (only: {allowed})")
+        return value
 
 
 class AudioConfig(_Section):
@@ -167,11 +218,16 @@ class AudioConfig(_Section):
     output_device: str | int | None
     gate_tail_ms: int = Field(ge=0, le=5000)  # mic stays closed this long after Pipi speaks
     mic_frame_timeout_s: float = Field(gt=0)  # no audio for this long = microphone failure
+    barge_in: BargeInConfig
 
     @property
     def frame_samples(self) -> int:
         """Samples per VAD frame: Silero needs 512 @ 16 kHz and 256 @ 8 kHz (32 ms)."""
         return 512 if self.sample_rate == 16000 else 256
+
+    @property
+    def frame_ms(self) -> float:
+        return self.frame_samples / self.sample_rate * 1000
 
 
 class VadConfig(_Section):

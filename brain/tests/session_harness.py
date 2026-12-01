@@ -26,6 +26,7 @@ from pipi_brain.fakes import (
 )
 from pipi_brain.games.base import GameOutcome
 from pipi_brain.games.runner import run_game
+from pipi_brain.games.setup import GameSetup, build_registry, load_game_setup
 from pipi_brain.logging_study import StudyLogger
 from pipi_brain.phases.controller import SessionController, SessionDeps
 from pipi_brain.phases.game_context import SessionGameContext
@@ -36,6 +37,16 @@ from pipi_brain.vision.base import VisionCheck
 from pipi_brain.woz_api import CommandOutcome
 
 REAL_TIMEOUT_S = 10  # a test session must finish within this much REAL time
+# The game mechanics tests offer all four M4/M6 games (the real games.yaml offers fewer: the
+# real robot cannot show eye colours or hand shapes). ``make_session(offered=...)`` overrides.
+ALL_GAMES: tuple[str, ...] = ("crocodile_robot", "quick_draw", "staring", "rps_arms")
+
+
+def game_setup_offering(loaded: LoadedConfig, offered: Sequence[str]) -> GameSetup:
+    """The real games.yaml + motions.yaml, but Pipi offers exactly ``offered``."""
+    base = load_game_setup(loaded.app.games)
+    config = base.config.model_copy(update={"offered": tuple(offered)})
+    return GameSetup(config, base.motions, build_registry(config))
 
 
 def turn(say: str, **extra: Any) -> str:
@@ -103,6 +114,7 @@ FAST = {
         "robot_connect_wait_s": 0,
         "health_poll_s": 1,
         "game_loop": False,
+        "default_game": "quick_draw",  # the mechanics tests offer ALL_GAMES
     },
     "timers": {"focus_s": 30, "focus_precue_s": 20, "break_max_s": 300, "silence_reprompt_s": 12},
     "tts_cache": {"enabled": False},
@@ -189,6 +201,7 @@ def make_session(
     vision: VisionCheck | None = None,
     voice: bool = False,
     rng: ScriptedRng | None = None,
+    offered: Sequence[str] = ALL_GAMES,
     **overrides: dict[str, Any],
 ) -> Session:
     """``bang``: script of a FakeBangDetector (implies a microphone session, ``voice``)."""
@@ -247,6 +260,7 @@ def make_session(
         ),
         participant_id="P01",
         auto_start=auto_start,
+        game_setup=game_setup_offering(loaded, offered),
         emit=lambda _: None,
     )
     session = Session(

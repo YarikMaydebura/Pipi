@@ -124,8 +124,24 @@ async def play(table: GameTable, game: Game) -> Any:
 # --- registry ----------------------------------------------------------------------------------
 
 
+def test_registry_offers_only_the_configured_games_in_their_order(
+    dev_config: LoadedConfig,
+) -> None:
+    config = load_game_setup(dev_config.app.games).config
+    everything = frozenset({"speech", "motions", "acting_motions", "microphone", "bang_detector"})
+    registry = build_registry(config.model_copy(update={"offered": ("staring", "crocodile_robot")}))
+    assert [g.id for g in registry.available(everything)] == ["staring", "crocodile_robot"]
+    duel = registry.implementation("quick_draw")
+    assert duel is not None and registry.playable(duel, everything)  # built and playable ...
+    assert not registry.offerable(duel, everything)  # ... but not offered
+    assert registry.is_offered("staring") and not registry.is_offered("rps_arms")
+    assert GameRegistry().offered == ()  # no list: every registered game (none yet)
+
+
 def test_registry_hides_games_that_cannot_be_played(dev_config: LoadedConfig) -> None:
-    registry = build_registry(load_game_setup(dev_config.app.games).config)
+    config = load_game_setup(dev_config.app.games).config
+    four = ("crocodile_robot", "quick_draw", "staring", "rps_arms")
+    registry = build_registry(config.model_copy(update={"offered": four}))
     everything = frozenset({"speech", "motions", "acting_motions", "microphone", "bang_detector"})
     assert [g.id for g in registry.available(everything)] == [
         "crocodile_robot",
@@ -140,11 +156,10 @@ def test_registry_hides_games_that_cannot_be_played(dev_config: LoadedConfig) ->
     no_body = ["quick_draw", "staring", "rps_arms"]
     assert [g.id for g in registry.available(on_the_pet)] == no_body
     assert [g.id for g in registry.available(frozenset({"speech"}))] == no_body
-    # the M6 games that are not built yet are known for the keyword map but never offered
-    assert {info.id for info in KNOWN_GAMES} - {g.id for g in registry.registered} == {
-        "crocodile_human",
-    }
+    # every game of the design is built now (reverse_crocodile was the last one)
+    assert {info.id for info in KNOWN_GAMES} - {g.id for g in registry.registered} == set()
     camera_game = StubGame([win()], requires=frozenset({"camera"}))
+    registry = GameRegistry()  # no offered list: every registered game may be offered
     registry.register(camera_game)
     assert camera_game not in registry.available(everything)
     assert camera_game in registry.available(everything | {"camera"})
@@ -165,7 +180,7 @@ def test_registry_hides_games_that_cannot_be_played(dev_config: LoadedConfig) ->
         ("the blinking game", "start_game", "staring"),
         ("rock paper scissors", "start_game", "rps_arms"),
         ("charades again", "start_game", "crocodile_robot"),
-        ("my turn, I act", "start_game", "crocodile_human"),
+        ("my turn, I act", "start_game", "reverse_crocodile"),
         ("again please", "start_game", "quick_draw"),  # the last game
         ("no more games", "stop", None),
         ("I'm done", "stop", None),

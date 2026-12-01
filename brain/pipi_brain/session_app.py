@@ -30,10 +30,11 @@ from pipi_brain.bodies.base import Body
 from pipi_brain.bodies.ridk import RidkConnector
 from pipi_brain.config import ConfigError, LoadedConfig
 from pipi_brain.dialogue.content import load_dialogue_content
-from pipi_brain.games.config import GamesConfig
+from pipi_brain.games.config import GamesConfig, ReverseCrocodileConfig
 from pipi_brain.games.motions import MotionLibrary
 from pipi_brain.games.setup import check_session, load_game_setup
 from pipi_brain.logging_study import StudyLogger
+from pipi_brain.openai_client import create_openai_client
 from pipi_brain.phases.clock import Clock, RealClock
 from pipi_brain.phases.controller import SessionController, SessionDeps
 from pipi_brain.phases.flow import Directive
@@ -45,6 +46,8 @@ from pipi_brain.speech.audio_gate import AudioGate
 from pipi_brain.speech.bang import MicBangDetector
 from pipi_brain.speech.tts_cache import TtsCache
 from pipi_brain.vision.base import BlinkDetector
+from pipi_brain.vision.snapshots import SnapshotCamera
+from pipi_brain.vision.vision_model import VisionModel
 from pipi_brain.voice_app import DepsFactory, SessionOptions, build_real_deps
 from pipi_brain.woz_api import WozBackend
 
@@ -82,6 +85,7 @@ class SessionAppOptions:
     persona_id: str | None = None  # set = fixed persona, no PERSONA_PICK question
     typed_input: bool = False
     camera: bool = True  # False (--no-camera): no webcam at all; the staring contest pretends
+    vision_llm: bool = True  # False (offline session): no gpt-5-nano vision -> no reverse_crocodile
     robot: Literal["fake", "real"] | None = None  # --robot: overrides robot.body of the config
     auto_start: bool | None = None  # None = start by itself when there is no WoZ panel
 
@@ -158,6 +162,45 @@ def build_blink_detector(games: GamesConfig) -> tuple[BlinkDetector | None, str]
     return detector, "webcam (opens only during the staring contest)"
 
 
+SnapshotVision = tuple[SnapshotCamera | None, VisionModel | None, str]
+VisionFactory = Callable[[LoadedConfig, GamesConfig], SnapshotVision]
+
+
+def opencv_installed() -> bool:
+    return importlib.util.find_spec("cv2") is not None
+
+
+def build_snapshot_vision(loaded: LoadedConfig, games: GamesConfig) -> SnapshotVision:
+    """Webcam snapshots + gpt-5-nano vision for reverse_crocodile, or (None, None, why).
+
+    Nothing is opened or called here: the camera opens only during that game.
+    """
+    if not opencv_installed():
+        return None, None, 'not installed (pip install -e ".[vision]"): reverse_crocodile off'
+    api_key = loaded.secrets.openai_api_key
+    if api_key is None:
+        return None, None, "no OPENAI_API_KEY: reverse_crocodile off"
+    from pipi_brain.vision.snapshots import WebcamSnapshotCamera
+    from pipi_brain.vision.vision_model import OpenAIVisionModel
+
+    settings: ReverseCrocodileConfig = games.reverse_crocodile
+    camera = WebcamSnapshotCamera(
+        long_side=settings.image_long_side_px, quality=settings.jpeg_quality
+    )
+    model = OpenAIVisionModel(
+        create_openai_client(api_key),
+        model=loaded.app.models.dialogue,  # gpt-5-nano: the only model allowed for vision
+        reasoning_effort=settings.reasoning_effort,
+        max_output_tokens=settings.max_output_tokens,
+        detail=settings.image_detail,
+    )
+    return (
+        camera,
+        model,
+        f"webcam snapshots + {loaded.app.models.dialogue} (reverse_crocodile only)",
+    )
+
+
 def default_body_host(
     loaded: LoadedConfig, log: Callable[[str, Mapping[str, Any]], None], log_for: LogFor
 ) -> BodyHost:
@@ -190,11 +233,13 @@ async def run_session(
     body_host_factory: BodyHostFactory = default_body_host,
     clock: Clock | None = None,
     blink_factory: BlinkFactory | None = None,
+    vision_factory: VisionFactory | None = None,
     emit: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     """Run one full session; returns the summary. Raises ConfigError on bad content."""
     app = loaded.app
     blink_factory = blink_factory or build_blink_detector
+    vision_factory = vision_factory or build_snapshot_vision
     if options.persona_id is not None:
         app = app.model_copy(
             update={
@@ -239,6 +284,17 @@ async def run_session(
         blink_detector, health["blink_detector"] = blink_factory(game_setup.config)
     else:
         blink_detector, health["blink_detector"] = None, "off (--no-camera): staring pretends"
+    # Reverse Crocodile: webcam snapshots sent to gpt-5-nano (only during that game).
+    snapshot_camera: SnapshotCamera | None = None
+    vision_model: VisionModel | None = None
+    if not options.camera:
+        health["snapshot_vision"] = "off (--no-camera): reverse_crocodile not offered"
+    elif not options.vision_llm:
+        health["snapshot_vision"] = "off (no LLM in this session): reverse_crocodile not offered"
+    else:
+        snapshot_camera, vision_model, health["snapshot_vision"] = vision_factory(
+            loaded, game_setup.config
+        )
     logger = StudyLogger(app.logging.dir, options.participant_id)
     ref: dict[str, SessionController] = {}
 
@@ -258,6 +314,7 @@ async def run_session(
             tts=deps.tts,
             model=app.models.tts,
             voice=app.models.tts_voice,
+            instructions=app.models.tts_instructions,
             timeout_s=app.timeouts.tts_s,
             on_error=log,
         )
@@ -304,6 +361,9 @@ async def run_session(
             tts_cache=tts_cache,
             bang_detector=bang_detector,
             blink_detector=blink_detector,
+            snapshot_camera=snapshot_camera,
+            vision_model=vision_model,
+            barge_in=deps.audio_input,  # same mic: talking over Pipi stops it (barge_in.py)
         ),
         participant_id=options.participant_id,
         auto_start=auto_start,
@@ -319,6 +379,8 @@ async def run_session(
                 "stt": app.models.stt,
                 "tts": app.models.tts,
                 "tts_voice": app.models.tts_voice,
+                "tts_instructions": app.models.tts_instructions,
+                "stt_language": app.models.stt_language,
                 "reasoning_effort": app.dialogue.reasoning_effort,
             },
         },

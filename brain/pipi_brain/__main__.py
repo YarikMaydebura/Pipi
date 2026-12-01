@@ -43,7 +43,9 @@ def format_summary(loaded: LoadedConfig) -> str:
         f"  robot body    : {app.robot.body}   (pet faces robot on the {app.pet.robot_side})",
         f"  timers        : focus {app.timers.focus_s} s, break max {break_max}",
         f"  models        : dialogue={app.models.dialogue}, stt={app.models.stt}, "
-        f"tts={app.models.tts} (voice {app.models.tts_voice})",
+        f"tts={app.models.tts} (voice {app.models.tts_voice}"
+        f"{', styled' if app.models.tts_instructions else ''}), "
+        f"stt language={app.models.stt_language or 'auto'}",
         f"  logs          : {app.logging.dir}  (save_audio={app.logging.save_audio})",
         f"  cues on       : {', '.join(enabled_cues) or 'none'}",
         f"  OPENAI_API_KEY: {'set' if secrets.openai_api_key else 'missing'}",

@@ -75,6 +75,7 @@ def test_offline_main_runs_the_normal_session_with_offline_deps(
     assert isinstance(loaded, LoadedConfig) and loaded.app.tts_cache.enabled is False
     assert seen["deps_factory"] is offline_deps
     assert seen["options"].typed_input is True  # type: ignore[attr-defined]
+    assert seen["options"].vision_llm is False  # type: ignore[attr-defined]  # no reverse_crocodile
     assert seen["woz_server_factory"] is None  # no panel unless asked: starts by itself
     assert seen["options"].persona_id is None  # type: ignore[attr-defined]
 

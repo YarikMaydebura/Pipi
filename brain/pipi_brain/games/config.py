@@ -6,6 +6,7 @@ of surprising us in the middle of a session.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -27,12 +28,31 @@ def _check_range(name: str, value: Range) -> None:
         raise ValueError(f"{name} must be [min, max] with 0 <= min <= max, got {list(value)}")
 
 
+def names_term(text: str, term: str) -> bool:
+    """True if ``text`` contains ``term`` as whole words (a plural "s" / "es" is fine)."""
+    return re.search(rf"\b{re.escape(term.casefold())}(?:s|es)?\b", text.casefold()) is not None
+
+
 class CrocodileWord(_Strict):
     word: str = Field(min_length=1, max_length=40)
     motion: Name  # a name from motions.yaml
     synonyms: tuple[str, ...] = ()  # also correct
     close: tuple[str, ...] = ()  # nearly right: encouraging nod
     say: str | None = None  # how Pipi names it; default "a <word>"
+    # Spoken while the robot is still acting (crocodile_hint line): must NOT give the answer.
+    hint: str | None = Field(default=None, min_length=1, max_length=80)
+
+    @model_validator(mode="after")
+    def _hint_keeps_the_secret(self) -> CrocodileWord:
+        if self.hint is None:
+            return self
+        told = [term for term in (self.word, *self.synonyms) if names_term(self.hint, term)]
+        if told:
+            raise ValueError(
+                f"the hint of {self.word!r} gives the answer away ({', '.join(told)}): "
+                f"{self.hint!r}"
+            )
+        return self
 
     @property
     def spoken(self) -> str:
@@ -52,6 +72,8 @@ class CrocodileConfig(_Strict):
     reaction_pause_s: float = Field(ge=0)
     llm_picks_word: bool
     keyword_shortcut: bool
+    # "I don't know", "hint", ...: not a guess. 1st time -> the hint, 2nd time -> the reveal
+    help_words: tuple[str, ...] = Field(min_length=1)
     words: tuple[CrocodileWord, ...] = Field(min_length=1)
 
     @model_validator(mode="after")
@@ -95,13 +117,39 @@ class QuickDrawConfig(_Strict):
         return self.rounds // 2 + 1
 
 
-# --- M6 games: validated so games.yaml stays correct, not used by any code yet ----------------
+class ReverseCrocodileConfig(_Strict):
+    """reverse_crocodile: the participant acts, Pipi guesses from webcam snapshots."""
+
+    rounds: int = Field(ge=1, le=10)
+    snapshot_every_s: float = Field(gt=0, le=30)  # one webcam frame this often
+    first_snapshot_s: float = Field(ge=0, le=30)  # after "go": time to start acting
+    confidence_threshold: float = Field(ge=0, le=1)  # say a guess this sure at once ...
+    frames_per_guess: int = Field(ge=1, le=20)  # ... or the best one after this many frames
+    max_guesses: int = Field(ge=1, le=10)  # spoken guesses per round
+    max_round_s: float = Field(gt=0, le=600)  # then "You got me! What was it?"
+    answer_s: float = Field(gt=0, le=60)  # waiting for yes / no (and for "what was it?")
+    vision_timeout_s: float = Field(gt=0, le=60)  # one snapshot + one gpt-5-nano call
+    max_failures: int = Field(ge=1, le=10)  # failed vision calls in a row -> the game ends
+    image_long_side_px: int = Field(ge=64, le=2048)  # downscaled in memory, never stored
+    jpeg_quality: int = Field(ge=10, le=95)
+    image_detail: Literal["low", "high", "auto"]  # OpenAI image detail: low = fast + cheap
+    reasoning_effort: Literal["minimal", "low", "medium", "high"]
+    max_output_tokens: int = Field(ge=64, le=8000)  # includes the model's reasoning tokens
+    prompt_file: str = Field(min_length=1)  # relative to the folder of games.yaml
+    yes_words: tuple[str, ...] = Field(min_length=1)
+    no_words: tuple[str, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> ReverseCrocodileConfig:
+        both = {word.casefold() for word in self.yes_words} & {
+            word.casefold() for word in self.no_words
+        }
+        if both:
+            raise ValueError(f"words in both yes_words and no_words: {', '.join(sorted(both))}")
+        return self
 
 
-class CrocodileHumanConfig(_Strict):
-    categories: tuple[str, ...] = Field(min_length=1)
-    burst_frames: int = Field(ge=1, le=12)
-    burst_interval_ms: int = Field(ge=50)
+# --- M6 games ------------------------------------------------------------------------------
 
 
 class StaringConfig(_Strict):
@@ -116,16 +164,35 @@ class RpsArmsConfig(_Strict):
     choice_words: dict[Literal["rock", "paper", "scissors"], list[str]]  # what counts as said
 
 
+class PlayIntentConfig(_Strict):
+    """CHAT: does the participant want to play now? (docs/GAMES.md §4, "Play intent")."""
+
+    words: tuple[str, ...] = Field(min_length=1)  # any of these = yes, at once (no LLM)
+    maybe_words: tuple[str, ...] = ()  # only these -> ask the LLM (game intent check)
+    llm_check: bool  # false = keywords only
+
+
 class GamesConfig(_Strict):
     good_sport: bool
     between_rounds_s: float = Field(ge=0, le=30)
     llm_timeout_s: float = Field(gt=0)
     llm_retries: int = Field(ge=0, le=3)
+    # The games Pipi OFFERS (CHAT choice, menu, "another game"), in this order. Other built
+    # games stay registered (WoZ start_game still works) but are never offered.
+    offered: tuple[Name, ...] = Field(min_length=1)
+    play_intent: PlayIntentConfig
     crocodile: CrocodileConfig
     quick_draw: QuickDrawConfig
-    crocodile_human: CrocodileHumanConfig
+    reverse_crocodile: ReverseCrocodileConfig
     staring: StaringConfig
     rps_arms: RpsArmsConfig
+
+    @model_validator(mode="after")
+    def _offered_once(self) -> GamesConfig:
+        twice = sorted({game for game in self.offered if self.offered.count(game) > 1})
+        if twice:
+            raise ValueError(f"offered lists a game twice: {', '.join(twice)}")
+        return self
 
 
 def load_games_config(path: Path) -> GamesConfig:

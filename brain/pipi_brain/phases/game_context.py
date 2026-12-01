@@ -32,6 +32,8 @@ from pipi_brain.phases.voice import SayMeta
 from pipi_brain.protocol import Expression, EyeState
 from pipi_brain.speech.bang import BangDetector
 from pipi_brain.vision.base import BlinkDetector
+from pipi_brain.vision.snapshots import SnapshotCamera
+from pipi_brain.vision.vision_model import VisionModel
 
 T = TypeVar("T")
 ACTING_GROUP = "crocodile"  # motions.yaml group of the act_* motions
@@ -67,6 +69,10 @@ def capabilities(ctx: PhaseContext) -> frozenset[str]:
             found.add("bang_detector")
     if ctx.blink_detector is not None:
         found.add("camera")  # the staring contest can watch for blinks (webcam)
+    if ctx.snapshot_camera is not None:
+        found.add("snapshot_camera")  # reverse_crocodile: webcam snapshots
+    if ctx.vision_model is not None:
+        found.add("vision_llm")  # reverse_crocodile: gpt-5-nano with image input
     return frozenset(found)
 
 
@@ -102,6 +108,14 @@ class SessionGameContext:
     @property
     def blink_detector(self) -> BlinkDetector | None:
         return self._ctx.blink_detector
+
+    @property
+    def snapshot_camera(self) -> SnapshotCamera | None:
+        return self._ctx.snapshot_camera
+
+    @property
+    def vision_model(self) -> VisionModel | None:
+        return self._ctx.vision_model
 
     @property
     def memory(self) -> Memory:

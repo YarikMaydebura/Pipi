@@ -20,6 +20,7 @@ from pipi_brain.dialogue.prompts import ChatMessage
 from pipi_brain.phases.inputs import TypedLine
 from pipi_brain.protocol import Expression, EyeState, PersonaOption
 from pipi_brain.speech.bang import Bang
+from pipi_brain.speech.barge_in import BargeInDecision, BargeInDetector
 from pipi_brain.speech.base import (
     AudioFrame,
     MicrophoneError,
@@ -188,6 +189,10 @@ class FakeBody:
     speak_delivered: bool = True
     stop_ok: bool = True  # False = the body does not ack `stop` (old workaround is used)
     on_speak: Callable[[], None] | None = None  # e.g. check the audio gate during speech
+    # True = every line keeps "talking" until stop() (like a long reply on the pet)
+    talk_until_stopped: bool = False
+    can_stop_speech: bool = True  # False = like the Alpha Mini's built-in voice
+    _talking: asyncio.Event | None = field(default=None, init=False, repr=False)
     # set = when persona cards are shown, the participant clicks this target right away
     persona_click: str | None = None
     click_listeners: list[Callable[[str], None]] = field(default_factory=list)
@@ -224,6 +229,9 @@ class FakeBody:
         if self.on_speak is not None:
             self.on_speak()
         await asyncio.sleep(0)
+        if self.talk_until_stopped and self.connected:
+            self._talking = asyncio.Event()
+            await self._talking.wait()
         if not (self.connected and self.speak_delivered):
             error = NOT_CONNECTED if not self.connected else "body refused: test"
             return SpeakResult(delivered=False, finished=False, error=error)
@@ -250,6 +258,8 @@ class FakeBody:
             listener(target)
 
     async def stop(self) -> BodyResult:
+        if self._talking is not None:
+            self._talking.set()
         result = self._result("stop", None)
         if result.ok and not self.stop_ok:
             return BodyResult(ok=False, error="no ack within 1 s", timed_out=True)
@@ -416,3 +426,81 @@ class FakeUserInput:
         if isinstance(item, str):
             return TypedLine(item)
         return item
+
+
+@dataclass
+class FakeBargeInListener:
+    """The microphone while Pipi speaks, scripted: one item per line that is watched.
+
+    Items: a ``BargeInDecision`` (the participant talks over Pipi at once), ``(decision,
+    delay_s)`` (after ``delay_s`` on ``clock``), ``"busy"`` (cannot watch: returns None) or
+    ``None`` (the participant stays quiet). When the script runs out, they stay quiet.
+    """
+
+    script: list[object] = field(default_factory=list)
+    clock: FakeClock | None = None
+    watched: int = 0
+
+    async def watch_for_barge_in(self, detector: BargeInDetector) -> BargeInDecision | None:
+        self.watched += 1
+        item = self.script.pop(0) if self.script else None
+        if item == "busy":
+            return None
+        if isinstance(item, BaseException):
+            raise item
+        if item is None:
+            await asyncio.Event().wait()  # quiet until the line ends (cancelled)
+        if isinstance(item, tuple):
+            item, delay_s = item
+            if self.clock is not None:
+                await self.clock.sleep(float(delay_s))
+        assert isinstance(item, BargeInDecision)
+        return item
+
+
+FAKE_JPEG = b"\xff\xd8\xff\xe0FAKE-JPEG\xff\xd9"  # stands for a webcam snapshot in tests
+
+
+@dataclass
+class FakeSnapshotCamera:
+    """Reverse Crocodile's webcam in tests. ``fail`` items (popped per snapshot): an
+    exception to raise, or None = deliver ``FAKE_JPEG``. ``hang``: never deliver."""
+
+    fail: list[BaseException | None] = field(default_factory=list)
+    hang: bool = False
+    snapshots: int = 0
+    closed: int = 0
+
+    async def snapshot(self) -> bytes:
+        self.snapshots += 1
+        await asyncio.sleep(0)
+        if self.hang:
+            await asyncio.Event().wait()
+        error = self.fail.pop(0) if self.fail else None
+        if error is not None:
+            raise error
+        return FAKE_JPEG
+
+    async def close(self) -> None:
+        self.closed += 1
+
+
+@dataclass
+class FakeVisionModel:
+    """gpt-5-nano with an image, scripted: one answer per call (raw JSON text, an exception,
+    or ``HANG`` = never answers); then ``default``. Records every call (prompt, text, image)."""
+
+    HANG = "<hang>"
+    answers: list[object] = field(default_factory=list)
+    default: str = '{"guess": "", "confidence": 0}'
+    calls: list[tuple[str, str, bytes]] = field(default_factory=list)
+
+    async def complete_json(self, system: str, text: str, image_jpeg: bytes) -> str:
+        self.calls.append((system, text, image_jpeg))
+        await asyncio.sleep(0)
+        item = self.answers.pop(0) if self.answers else self.default
+        if isinstance(item, BaseException):
+            raise item
+        if item == self.HANG:
+            await asyncio.Event().wait()
+        return str(item)

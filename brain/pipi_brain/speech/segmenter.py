@@ -8,6 +8,8 @@ Pure logic, no audio device and no model, so it is fully unit-tested.
   Silero's own segmenter, so a word with a soft ending does not end the utterance).
 - Utterances with less than ``min_speech_ms`` of speech (coughs, clicks) are dropped.
 - At ``max_utterance_s`` the utterance is cut and returned with ``truncated=True``.
+- ``resume_with`` starts an utterance that is already under way (a barge-in: the participant
+  began talking while Pipi spoke); the next frames continue it as usual.
 """
 
 from __future__ import annotations
@@ -40,6 +42,22 @@ class UtteranceSegmenter:
     @property
     def in_speech(self) -> bool:
         return self._frames is not None
+
+    @property
+    def pre_roll_frames(self) -> int:
+        return self._pre_roll.maxlen or 0
+
+    def is_speech(self, probability: float) -> bool:
+        return probability >= self._threshold
+
+    def resume_with(self, frames: list[AudioFrame], speech_frames: int) -> None:
+        """Continue an utterance that started in ``frames`` (``speech_frames`` of them speech)."""
+        self.reset()
+        if not frames:
+            return
+        self._frames = list(frames)
+        self._started_at = frames[0].captured_at
+        self._speech_ms = speech_frames * self._frame_ms
 
     def reset(self) -> None:
         self._pre_roll.clear()

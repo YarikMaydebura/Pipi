@@ -1,6 +1,7 @@
 """Disk cache for the fixed lines' speech, so they play instantly (docs/SYSTEM_DESIGN.md 4.3).
 
-Key = sha256(model, voice, text): changing the voice or the wording makes a new entry.
+Key = sha256(model, voice, style instructions, text): changing the voice, the speaking style
+(``models.tts_instructions``) or the wording makes a new entry, so old audio is never reused.
 Files are ``<cache dir>/<key>.wav`` (the text itself is never in a file name). Only FIXED
 lines from ``lines.yaml`` are cached; anything with participant data (a name, an LLM answer)
 is synthesized live and kept in memory only (privacy: nothing personal on disk).
@@ -47,8 +48,9 @@ class PrewarmReport:
     elapsed_ms: int
 
 
-def cache_key(text: str, *, voice: str, model: str) -> str:
-    return hashlib.sha256(f"{model}\x00{voice}\x00{text}".encode()).hexdigest()
+def cache_key(text: str, *, voice: str, model: str, instructions: str | None = None) -> str:
+    style = f"{instructions}\x00" if instructions else ""  # no style: the original key
+    return hashlib.sha256(f"{model}\x00{voice}\x00{style}{text}".encode()).hexdigest()
 
 
 class TtsCache:
@@ -61,16 +63,19 @@ class TtsCache:
         voice: str,
         timeout_s: float,
         on_error: ErrorLog,
+        instructions: str | None = None,
     ) -> None:
         self._folder = folder
         self._tts = tts
         self._model = model
         self._voice = voice
+        self._instructions = instructions
         self._timeout_s = timeout_s
         self._on_error = on_error
 
     def path_for(self, text: str) -> Path:
-        return self._folder / f"{cache_key(text, voice=self._voice, model=self._model)}.wav"
+        key = cache_key(text, voice=self._voice, model=self._model, instructions=self._instructions)
+        return self._folder / f"{key}.wav"
 
     def load(self, text: str) -> SpeechAudio | None:
         path = self.path_for(text)

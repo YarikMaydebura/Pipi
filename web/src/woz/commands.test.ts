@@ -7,11 +7,14 @@ import {
   EMERGENCY_NOTE,
   GAME_LABELS,
   GAMES,
-  LATER_GAMES,
+  HUSH_NOTE,
   MOTION_SUGGESTIONS,
   NAME_PATTERN,
+  NOT_OFFERED_GAMES,
+  ONE_TAP_COMMANDS,
   describeCommand,
   emergencyPayload,
+  hushPayload,
   specFor,
   validateCommandForm,
   type CommandForm,
@@ -32,29 +35,38 @@ describe('command specs', () => {
     expect(confirmed).toContain('end_session');
     expect(confirmed).toContain('goto_phase');
     expect(confirmed).not.toContain('emergency_stop');
+    expect(confirmed).not.toContain('hush');
+  });
+
+  it('keep the one-tap commands (emergency stop, stop talking) out of the form', () => {
+    expect([...ONE_TAP_COMMANDS].sort()).toEqual(['emergency_stop', 'hush']);
+    expect(specFor('hush').fields).toEqual([]);
   });
 });
 
 describe('start_game', () => {
-  it('offers the games that exist now first, then the later ones marked "(later)"', () => {
+  it('offers the games Pipi offers first, then the built ones marked "(not offered)"', () => {
     const field = specFor('start_game').fields[0];
     if (field?.kind !== 'select') throw new Error('start_game needs a select');
     expect(field.options).toEqual([
       'crocodile_robot',
-      'quick_draw',
       'staring',
+      'reverse_crocodile',
+      'quick_draw',
       'rps_arms',
-      'crocodile_human',
     ]);
+    expect(field.options).not.toContain('crocodile_human'); // renamed to reverse_crocodile
     for (const game of AVAILABLE_GAMES) {
       expect(field.optionLabels?.[game], game).toBeDefined();
-      expect(field.optionLabels?.[game], game).not.toContain('(later)');
+      expect(field.optionLabels?.[game], game).not.toContain('(not offered)');
     }
-    for (const game of LATER_GAMES) expect(field.optionLabels?.[game], game).toMatch(/\(later\)$/);
+    for (const game of NOT_OFFERED_GAMES) {
+      expect(field.optionLabels?.[game], game).toMatch(/\(not offered\)$/);
+    }
     expect(Object.keys(GAME_LABELS).sort()).toEqual([...GAMES].sort());
   });
 
-  it('sends the game id (never the label), for available and later games alike', () => {
+  it('sends the game id (never the label), offered or not', () => {
     for (const game of GAMES) {
       const result = validateCommandForm(form({ command: 'start_game', values: { game } }));
       expect(result.ok && result.payload.args, game).toEqual({ game });
@@ -163,6 +175,19 @@ describe('emergencyPayload', () => {
     expect(emergencyPayload('', '').reason).toBe('other');
     expect(emergencyPayload('other', '').note).toBe(EMERGENCY_NOTE);
     expect(emergencyPayload('other', 'robot fell').note).toBe('robot fell');
+  });
+});
+
+describe('hushPayload', () => {
+  it('is a one-tap hush with the same reason rule as the emergency stop', () => {
+    expect(hushPayload('participant_request', '')).toEqual({
+      command: 'hush',
+      args: {},
+      reason: 'participant_request',
+      note: HUSH_NOTE,
+    });
+    expect(hushPayload('', '').reason).toBe('other');
+    expect(makeWozCommand({ ...hushPayload('', '') }).command).toBe('hush');
   });
 });
 

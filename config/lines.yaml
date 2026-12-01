@@ -55,10 +55,11 @@ lines:
     default: "Okay, time to read! I'll be right here. Ask me if a word is unclear!"
     calm: "Okay, time to read. I'll be right here; just ask if a word is unclear."
     witty: "Reading time! I'll be right here, ask me if a word looks suspicious."
-  migration_announce:
-    default: "Break time! I'm coming over!"
-    calm: "Time for a little break. I'm coming over to you."
-    witty: "Break time! Watch me jump into my robot body."
+  migration_announce:     # the pet, right before it jumps off the screen into the robot
+    default: "Break time! Wait for me, I'm jumping into the robot!"
+    cheerful: "Break time! Wait for me, I'm jumping into the robot!"
+    calm: "Time for a little break. Wait for me, I'm jumping into the robot."
+    witty: "Break time! Hold on, I'm jumping into my robot body!"
   migration_unavailable:
     default: "Hmm, my robot body is still asleep. Let's take our break right here on the screen!"
   robot_wake:
@@ -83,6 +84,13 @@ lines:
     default: "Sorry, which game: {options}?"
   game_menu_list:
     default: "I can play {options}. Which one?"
+  # CHAT: the participant says they want to play ("let's play games!") -> the real choice.
+  game_offer:
+    default: "Okay! We can play {options}. Which one?"
+    calm: "Sure. We can play {options}. Which one?"
+    witty: "Ooh, game time! We can play {options}. Which one?"
+  game_offer_one:     # only one game can be played right now
+    default: "Okay! Do you want to play {options}?"
   game_unavailable:
     default: "I can't play that one yet. How about {options}?"
   game_chosen:
@@ -102,9 +110,9 @@ lines:
   # --- Crocodile: the robot acts, you guess (game rules may be longer than 2 sentences).
   # {answer} = the word as Pipi names it, e.g. "a bird". NEVER spoken while acting. ---
   crocodile_rules:
-    default: "Let's play Crocodile! I'll act something out. I'm not allowed to talk, only show. You guess!"
-    calm: "Let's play Crocodile. I'll act something out without talking, only showing. You guess."
-    witty: "Let's play Crocodile! I act, and I'm not allowed to talk. Tragic, I know. You guess!"
+    default: "Let's play Crocodile! I'll act out a word with my body, no talking. You shout your guesses!"
+    calm: "Let's play Crocodile. I'll act out a word with my body, without talking. You say your guesses."
+    witty: "Let's play Crocodile! I'll act out a word with my body, no talking. Tragic, I know. You shout your guesses!"
   crocodile_watch:
     default: "Okay, watch closely!"
   crocodile_next:
@@ -116,6 +124,25 @@ lines:
   crocodile_reveal:
     default: "Ooh, tricky one! I was {answer}!"
     witty: "I was {answer}! I thought that was Oscar-worthy."
+  crocodile_give_up:  # "I don't know" again after the hint
+    default: "No worries! I was {answer}!"
+    witty: "No worries, I'll tell you. I was {answer}!"
+  # Reactions WHILE the robot acts (one per wrong guess, used in turn). Fixed, tiny, and never
+  # the answer. {hint} = the word's `hint` from games.yaml (checked: never names the word).
+  crocodile_wrong_1:
+    default: "Nope!"
+  crocodile_wrong_2:
+    default: "Not quite!"
+  crocodile_wrong_3:
+    default: "Try again!"
+  crocodile_close_1:
+    default: "Ooh, so close!"
+  crocodile_close_2:
+    default: "Warmer!"
+  crocodile_hint:
+    default: "Here's a hint: {hint}"
+  crocodile_hint_watch:   # a word without a hint: the motion again, from its start
+    default: "Here's a hint: watch closely!"
 
   # --- Quick-draw duel. {n} = round number, {score} = e.g. "2 to 1". ---
   quick_draw_rules:
@@ -191,10 +218,62 @@ lines:
   # --- Goodbye / RETURN fallbacks (used only when the LLM fails). {moment} = a game moment
   # from memory.game_events, already a full sentence ("You guessed that I was a bird ...!"). ---
   robot_goodbye:
-    default: "That was fun! Okay, back to your text. See you on the screen!"
+    default: "That was fun! Okay, back to your text. I'm jumping back onto your screen!"
   robot_goodbye_game:
-    default: "{moment} Okay, back to your text. See you on the screen!"
+    default: "{moment} Okay, back to your text. I'm jumping back onto your screen!"
   return_fallback:
-    default: "I'm back on your screen! Good luck with the questions."
+    default: "Hop! Back on your screen! Good luck with the questions."
   return_fallback_game:
-    default: "I'm back on your screen! {moment} Good luck with the questions."
+    default: "Hop! Back on your screen! {moment} Good luck with the questions."
+
+  # --- Reverse Crocodile, "you act, I guess" (games/reverse_crocodile.py). {guess} = what
+  # gpt-5-nano saw, a short noun phrase ("swimming", "a cat"); lines with {guess} are never
+  # pre-warmed. The guess lines rotate so Pipi does not sound the same every time. ---
+  reverse_croc_rules:
+    default: "Your turn! Think of something and act it out, no talking. I'll try to guess!"
+    cheerful: "Your turn! Think of something and act it out, no talking. I'll guess it!"
+    calm: "Your turn. Think of something and act it out without talking. I'll try to guess."
+    witty: "Your turn! Act something out, no talking. My robot eyes are ready."
+  reverse_croc_go:
+    default: "Stand where I can see you. Three, two, one... go!"
+  reverse_croc_next:
+    default: "Okay, a new one! Three, two, one... go!"
+  reverse_croc_guess_1:
+    default: "Are you... {guess}?"
+  reverse_croc_guess_2:
+    default: "Is it {guess}?"
+  reverse_croc_guess_3:
+    default: "I know! {guess}?"
+  reverse_croc_guess_unsure:  # the best guess so far, but Pipi is not sure
+    default: "Hmm... maybe {guess}?"
+    witty: "Wild guess: {guess}?"
+  reverse_croc_yes_or_no:
+    default: "Was I right? Yes or no?"
+  reverse_croc_wrong:
+    default: "Hmm... keep going!"
+    cheerful: "Ooh, not that one! Keep going!"
+    calm: "Hmm. Keep going, I'm watching."
+    witty: "Hmm. My circuits need more clues. Keep going!"
+  reverse_croc_correct:
+    default: "Yes! I got it: {guess}!"
+    cheerful: "Yay, I got it: {guess}!"
+    witty: "Ha! {guess}! Robots one, humans zero."
+  reverse_croc_give_up:
+    default: "You got me! What was it?"
+  reverse_croc_vision_failed:  # the webcam or the model failed: the game ends after this
+    default: "Oh no, my eyes are all blurry right now! What were you acting out?"
+  reverse_croc_answer_thanks:
+    default: "Ahh, of course! Good one."
+  reverse_croc_no_answer:
+    default: "That one stays a mystery!"
+
+# Thinking fillers (top-level key, not a line): when Pipi's reply is not ready
+# `dialogue.filler_after_ms` after the participant stopped talking, Pipi says ONE of these
+# (in turn, never the same twice in a row), at most once per reply, never in a game.
+# Fixed and TTS-cached -> they play instantly. Keep them tiny and neutral: they must fit
+# after anything (a question, a sad answer, a joke), so no "Good one!".
+fillers:
+  default: ["Hmm, let me think.", "Ooh, hmm.", "Okay, one sec."]
+  cheerful: ["Ooh, let me think!", "Hmm!", "Okay, one sec!"]
+  calm: ["Mm, let me think.", "Hmm, okay.", "Let me see."]
+  witty: ["Hmm, thinking cap on.", "Ooh, hold on.", "Processing. Kidding, mostly."]

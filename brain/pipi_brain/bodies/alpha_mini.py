@@ -23,6 +23,8 @@ in ``config/alpha_mini.yaml`` add calls from the RidK manual once they were trie
 - ``stop``: cancels the running move and stops audio (``rom.actuator.audio.stop``); with the lab
   moves on it also stops the motors and the behavior (``rom.actuator.motor.stop`` [AM] p.17,
   ``rom.optional.behavior.stop`` p.19: both tried by ``robot_check --steps moves``).
+- ``can_stop_speech``: False with the built-in voice (``rie.dialogue.say`` cannot be cut off;
+  a hush / barge-in then only drops the next sentences).
 - ``cue_state``: what the participant hears (``same_voice``), for the study's cue checklist.
 
 The RidK session comes and goes (``attach`` / ``detach``, called by ``bodies/ridk.py``);
@@ -142,6 +144,13 @@ class AlphaMiniBody:
     def has_move(self, name: str) -> bool:
         """True if this body plays ``name`` (the session asks before it picks a Crocodile word)."""
         return self._moves.get(name) is not None
+
+    @property
+    def can_stop_speech(self) -> bool:
+        """Pipi's own audio stops with ``rom.actuator.audio.stop``; for ``rie.dialogue.say``
+        (the built-in voice) no stop call is documented, so a hush / barge-in can only drop
+        the NEXT sentences (``barge_in_unsupported``)."""
+        return self._settings.voice == "pipi"
 
     def cue_state(self) -> dict[str, str]:
         """What a participant hears, for the cue checklist (``cues.py``)."""

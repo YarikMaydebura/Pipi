@@ -28,6 +28,7 @@ class SessionState:
     halted: bool = False  # emergency stop: nothing runs until resume / goto / end
     user_turns: int = 0
     last_reply_fallback: bool = False  # the last LLM turn failed and a fixed line was used
+    fillers_said: int = 0  # thinking fillers so far (picks the next one, never a repeat)
     latencies: tuple[TurnLatency, ...] = ()
     phase_durations_s: dict[str, float] = field(default_factory=dict)
 

@@ -39,7 +39,14 @@ models:                   # course rule: only these three models are allowed (en
   dialogue: gpt-5-nano
   stt: gpt-4o-mini-transcribe
   tts: gpt-4o-mini-tts
-  tts_voice: nova
+  tts_voice: sage         # gpt-4o-mini-tts voice (picked by ear, Nov 29)
+  # Speaking style for gpt-4o-mini-tts (`instructions`); null = the voice's plain style.
+  # Part of the TTS cache key: changing it re-synthesizes the fixed lines.
+  tts_instructions: >-
+    Voice: a friendly study buddy in their early twenties: warm, natural and relaxed,
+    smiling while talking. Tone: upbeat and encouraging, never cartoonish or robotic.
+    Pacing: lively but clear, with natural pauses. Emotion: genuinely curious and happy to chat.
+  stt_language: en        # the participant speaks English (stops STT guessing other scripts)
 
 persona:
   default: cheerful       # id from personas.yaml
@@ -53,6 +60,9 @@ dialogue:
   max_output_tokens: 800  # includes reasoning tokens; too low -> empty answer -> fallback line
   history_turns: 6        # recent turns sent to the LLM as context
   llm_retries: 1          # invalid JSON / error -> 1 retry -> scripted fallback line
+  filler_after_ms: null   # off: measured Nov 29, the filler fired on EVERY reply and the reply
+                          # then waited for it to finish (total 3.5-5.5 s instead of ~2.5 s).
+                          # A number = ms after the participant stopped -> ONE cached filler.
 
 audio:
   sample_rate: 16000      # 16000 | 8000 (Silero VAD supports only these)
@@ -60,11 +70,25 @@ audio:
   output_device: null     # null = system default speaker
   gate_tail_ms: 300       # half-duplex: mic stays closed this long after Pipi stops speaking
   mic_frame_timeout_s: 2.0  # no audio frames for this long = microphone failure
+  # Barge-in: talking over Pipi stops Pipi, and what the participant says is their turn.
+  # The mic also hears Pipi's own voice (no echo cancellation), so it triggers only when the VAD
+  # hears speech that is margin_db louder than Pipi's echo, measured during the first
+  # calibrate_ms of each line (never assumed quieter than floor_db), for min_speech_ms.
+  # Tuning: false triggers (Pipi stops by itself) -> raise margin_db / min_speech_ms;
+  # never triggers -> lower margin_db (the barge_in / turn events show the measured dB).
+  barge_in:
+    enabled: true
+    margin_db: 10           # participant must be this much louder than Pipi's echo
+    floor_db: -50           # echo level never assumed lower than this (dBFS; quiet room)
+    calibrate_ms: 300       # echo measured during the first ms of every line
+    min_speech_ms: 400      # this much loud speech = barge-in (syllable gaps tolerated)
+    click_to_hush: true     # clicking Pipi on the screen while it speaks stops it
+    phases: [GREETING, FOCUS, CHAT, RETURN]   # never in games or migrations
 
 vad:
   engine: silero          # silero | energy (energy = loudness fallback, needs no model)
   threshold: 0.5          # speech probability that starts an utterance
-  end_silence_ms: 700     # utterance ends after this much silence
+  end_silence_ms: 550     # utterance ends after this much silence (700 felt slow, Nov 29)
   min_speech_ms: 250      # shorter sounds (coughs, clicks) are ignored
   pre_roll_ms: 300        # audio kept from just before speech started (first syllable)
   max_utterance_s: 15
@@ -104,10 +128,11 @@ session:                  # full session flow (docs/INTERACTION_FLOW.md); second
   persona_pick_s: 30      # no persona chosen within this -> persona.default
   greeting_max_turns: 6   # participant answers in GREETING before FOCUS starts anyway
   greeting_max_s: 90
-  chat_max_exchanges: 3   # CHAT: max participant answers, then Crocodile
+  chat_max_exchanges: 3   # CHAT: max participant answers, then Crocodile ("let's play!" in
+                          # CHAT -> the game choice at once: games.yaml play_intent)
   chat_max_s: 45
   game_menu_s: 15         # no clear game choice within this -> default_game
-  default_game: quick_draw
+  default_game: staring   # must be in games.yaml `offered` (checked at startup)
   first_game: crocodile_robot  # GAME_CROCODILE plays this first; null = straight to the menu
   game_loop: false        # true (demo): after a game, back to the menu until "stop"
   return_end_s: 30        # RETURN -> END after this; null = the WoZ ends the session

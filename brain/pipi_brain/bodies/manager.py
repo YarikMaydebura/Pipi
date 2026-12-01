@@ -199,6 +199,10 @@ class BodyManager:
                 self._background.add(task)
                 task.add_done_callback(self._background.discard)
 
+    async def stop_body(self, body: Body) -> None:
+        """Stop one body now and wait for it (hush / barge-in); same fallback as ``stop_all``."""
+        await self._stop_one(body)
+
     async def _stop_one(self, body: Body) -> None:
         result = self._note(body.name, await body.stop())
         if result.ok:

@@ -36,6 +36,8 @@ from pipi_brain.protocol import Expression, Phase
 from pipi_brain.speech.bang import BangDetector
 from pipi_brain.speech.base import SpeechToText
 from pipi_brain.vision.base import BlinkDetector
+from pipi_brain.vision.snapshots import SnapshotCamera
+from pipi_brain.vision.vision_model import VisionModel
 
 T = TypeVar("T")
 
@@ -76,6 +78,8 @@ class PhaseContext:
     reading_text: str | None = None
     bang_detector: BangDetector | None = None  # quick-draw duel; None = typed / slow motion
     blink_detector: BlinkDetector | None = None  # staring contest (webcam); None = pretend
+    snapshot_camera: SnapshotCamera | None = None  # reverse_crocodile; None = not offered
+    vision_model: VisionModel | None = None  # reverse_crocodile (gpt-5-nano); None = not offered
 
     @property
     def registry(self) -> GameRegistry:

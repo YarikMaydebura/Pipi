@@ -24,6 +24,8 @@ from pipi_brain.memory import Memory
 from pipi_brain.protocol import Expression, EyeState
 from pipi_brain.speech.bang import BangDetector
 from pipi_brain.vision.base import BlinkDetector
+from pipi_brain.vision.snapshots import SnapshotCamera
+from pipi_brain.vision.vision_model import VisionModel
 
 T = TypeVar("T")
 ChatMessage = dict[str, str]
@@ -101,6 +103,12 @@ class GameContext(Protocol):
 
     @property
     def blink_detector(self) -> BlinkDetector | None: ...  # staring contest; None = pretend
+
+    @property
+    def snapshot_camera(self) -> SnapshotCamera | None: ...  # reverse_crocodile (webcam JPEGs)
+
+    @property
+    def vision_model(self) -> VisionModel | None: ...  # reverse_crocodile (gpt-5-nano + image)
 
     @property
     def memory(self) -> Memory: ...

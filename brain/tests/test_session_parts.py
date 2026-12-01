@@ -124,7 +124,7 @@ def test_flow_table_covers_every_phase() -> None:
         ("the blinking game", "staring"),
         ("rock paper scissors!", "rps_arms"),
         ("charades again", "crocodile_robot"),
-        ("my turn, I act", "crocodile_human"),
+        ("my turn, I act", "reverse_crocodile"),
         ("I don't know", None),
     ],
 )
@@ -142,7 +142,7 @@ def test_stop_words_and_registry_hook() -> None:
         "quick_draw",
         "staring",
         "rps_arms",
-        "crocodile_human",
+        "reverse_crocodile",
     }
 
 

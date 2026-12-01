@@ -3,6 +3,7 @@
 import {
   COMMAND_SPECS,
   GROUP_LABELS,
+  ONE_TAP_COMMANDS,
   REASONS,
   specFor,
   validateCommandForm,
@@ -108,7 +109,7 @@ export function createComposer(hooks: ComposerHooks): Composer {
 
   for (const group of GROUP_ORDER) {
     const specs = COMMAND_SPECS.filter(
-      (spec) => spec.group === group && spec.name !== 'emergency_stop',
+      (spec) => spec.group === group && !ONE_TAP_COMMANDS.includes(spec.name),
     );
     const row = h('div', { className: 'command-row' });
     for (const spec of specs) {

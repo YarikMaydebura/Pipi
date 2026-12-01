@@ -102,8 +102,13 @@ async def build_real_deps(
     else:
         audio_input = await _open_audio_input(app, gate, health)
     deps = VoiceLoopDeps(
-        stt=OpenAISpeechToText(client, model=app.models.stt),
-        tts=OpenAITextToSpeech(client, model=app.models.tts, voice=app.models.tts_voice),
+        stt=OpenAISpeechToText(client, model=app.models.stt, language=app.models.stt_language),
+        tts=OpenAITextToSpeech(
+            client,
+            model=app.models.tts,
+            voice=app.models.tts_voice,
+            instructions=app.models.tts_instructions,
+        ),
         speaker=SoundDeviceSpeaker(device=app.audio.output_device),
         dialogue=DialogueEngine(
             chat_model, timeout_s=app.timeouts.llm_s, retries=app.dialogue.llm_retries
@@ -167,6 +172,8 @@ def _session_start_data(
             "stt": app.models.stt,
             "tts": app.models.tts,
             "tts_voice": app.models.tts_voice,
+            "tts_instructions": app.models.tts_instructions,
+            "stt_language": app.models.stt_language,
             "reasoning_effort": app.dialogue.reasoning_effort,
         },
         "cue_checklist": app.cues.model_dump(),

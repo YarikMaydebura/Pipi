@@ -9,42 +9,66 @@ between_rounds_s: 2.5     # after a round Pipi listens this long for "stop" / "a
 llm_timeout_s: 4          # game LLM calls (word pick, guess judge, game intent); then the fallback
 llm_retries: 0            # extra attempts before the fallback (0 = fall back at once: no dead air)
 
+# The games Pipi OFFERS, in this order: the CHAT choice ("We can play Crocodile or a staring
+# contest. Which one?"), the menu line and "another game". Each must be a built game id
+# (games/setup.py, checked at startup). Built games that are not listed (quick_draw, rps_arms:
+# the real Alpha Mini cannot show eye colours or hand shapes) keep their code and tests and can
+# still be started from the WoZ panel; add them back here to offer them again.
+# reverse_crocodile is offered only when the webcam AND gpt-5-nano are there (else hidden).
+offered: [crocodile_robot, staring, reverse_crocodile]
+
+# CHAT: the participant wants to play -> Pipi offers the real choice at once (no LLM chat reply).
+play_intent:
+  words: ["let's play", "lets play", "let us play", "play a game", "play games", "play the game",
+          "play something", "play with you", "wanna play", "want to play a game", "can we play",
+          "shall we play", "could we play", "game time", "start a game", "start the game",
+          "do a game", "let's do a game", "let's play games"]
+  # Only these words -> ask the LLM whether it is a wish to play now ("I play Valorant" is not).
+  maybe_words: [play, game, games, crocodile, charades, staring, challenge]
+  llm_check: true         # false = keywords only (no extra LLM call in CHAT)
+
 crocodile:                # crocodile_robot: the robot acts, the participant guesses
   rounds_study: 2         # study and dev mode
   rounds_demo: 3          # demo mode
   round_timeout_s: 30     # no correct guess within this -> reveal
-  hint_after_wrong: 2     # wrong guesses before the hint (the motion again)
+  hint_after_wrong: 2     # wrong guesses before the hint (crocodile_hint line + the motion again)
   max_wrong_guesses: 3    # wrong guesses before the reveal
   repeat_motion_every_s: 6  # while nobody guesses, the robot shows the motion again
-  reaction_pause_s: 1.2   # time for a nod / head shake before the acting motion plays again
+  reaction_pause_s: 0.6   # after a reaction line ("Nope!"), before the acting motion plays again
   llm_picks_word: true    # LLM chooses among the unused words (while Pipi says the intro line);
                           # false or LLM failure -> random
   keyword_shortcut: true  # a guess that contains the word or a synonym is correct at once
                           # (no LLM call); false = always ask the LLM first
+  # Not a guess: the first time -> the word's hint, the second time -> Pipi reveals the answer.
+  help_words: ["i don't know", "i dont know", "don't know", "dont know", "no idea", "no clue",
+               "give up", "i give up", "hint", "help", "pass", "skip", "don't understand",
+               "dont understand", "do not understand", "not sure", "what is it"]
   # The ONLY words the robot acts. `motion`: a name from motions.yaml. `synonyms`: also correct.
-  # `close`: nearly right (encouraging nod). `say`: how Pipi names it (default: "a <word>").
+  # `close`: nearly right ("Ooh, so close!"). `say`: how Pipi names it (default: "a <word>").
+  # `hint`: said WHILE the robot acts (crocodile_hint), so it must not contain the word or a
+  # synonym (checked at startup).
   words:
-    - {word: bird, synonyms: [eagle, chicken, flying, fly, parrot, wings], close: [plane, airplane, butterfly, bat, flamingo, stork, crane], motion: act_bird}
-    - {word: boxer, synonyms: [boxing, fighter, punching, punch, fight, fighting], close: [karate, kung fu, wrestler], motion: act_boxer}
-    - {word: swimmer, synonyms: [swimming, swim, swims], close: [fish, water, diving, diver], motion: act_swimmer}
-    - {word: dancer, synonyms: [dancing, dance, ballet, ballerina, disco], close: [party, music, dab, dabbing], motion: act_dancer}
-    - {word: robot, synonyms: [android, machine, robots], close: [zombie], motion: act_robot}
-    - {word: sleeping, synonyms: [sleep, asleep, sleeper, tired, nap, napping, snoring], close: [bed, yawning, night], motion: act_sleeping, say: someone sleeping}
-    - {word: superhero, synonyms: [superman, hero, flying hero, supergirl, batman], close: [cape], motion: act_superhero}
-    - {word: drummer, synonyms: [drums, drumming, drum], close: [music, musician, band, guitar], motion: act_drummer}
+    - {word: bird, synonyms: [eagle, chicken, flying, fly, parrot, wings], close: [plane, airplane, butterfly, bat, flamingo, stork, crane], motion: act_bird, hint: "It's an animal!"}
+    - {word: boxer, synonyms: [boxing, fighter, punching, punch, fight, fighting], close: [karate, kung fu, wrestler], motion: act_boxer, hint: "It's a sport!"}
+    - {word: swimmer, synonyms: [swimming, swim, swims], close: [fish, water, diving, diver], motion: act_swimmer, hint: "It's a sport in the water!"}
+    - {word: dancer, synonyms: [dancing, dance, ballet, ballerina, disco], close: [party, music, dab, dabbing], motion: act_dancer, hint: "It's about music and moving!"}
+    - {word: robot, synonyms: [android, machine, robots], close: [zombie], motion: act_robot, hint: "It's a bit like me!"}
+    - {word: sleeping, synonyms: [sleep, asleep, sleeper, tired, nap, napping, snoring], close: [bed, yawning, night], motion: act_sleeping, say: someone sleeping, hint: "You do it every night!"}
+    - {word: superhero, synonyms: [superman, hero, flying hero, supergirl, batman], close: [cape], motion: act_superhero, hint: "Think of comics and movies!"}
+    - {word: drummer, synonyms: [drums, drumming, drum], close: [music, musician, band, guitar], motion: act_drummer, hint: "It's about music!"}
     # Real Alpha Mini only (motions.yaml): offered only when the active body can play the move.
-    - {word: kung fu fighter, synonyms: [kung fu, kungfu, karate, martial arts, ninja, bruce lee, jackie chan, shaolin], close: [boxer, boxing, fighter, fighting, fight, punching], motion: act_kungfu}
+    - {word: kung fu fighter, synonyms: [kung fu, kungfu, karate, martial arts, ninja, bruce lee, jackie chan, shaolin], close: [boxer, boxing, fighter, fighting, fight, punching], motion: act_kungfu, hint: "Think of old action movies!"}
     # Measured Alpha Mini built-ins (alpha_mini.yaml, Nov 27 lab).
-    - {word: flamingo, synonyms: [bird on one leg, standing on one leg, one leg, stork, crane, yoga], close: [bird, heron, balance, balancing], motion: act_flamingo}
-    - {word: air kiss, synonyms: [kiss, kissing, blowing a kiss, blow a kiss, in love], close: [love, heart, hello, goodbye], motion: act_kiss, say: an air kiss}
-    - {word: dab, synonyms: [dabbing, dab dance], close: [dance, dancing, dancer, sneeze, sneezing], motion: act_dab, say: the dab}
-    - {word: bodybuilder, synonyms: [strong, muscles, muscle, strongman, gym, body builder, bodybuilding], close: [superhero, weightlifter, weightlifting, sport, fitness, workout], motion: act_bodybuilder}
-    - {word: drinking, synonyms: [drink, drinks, thirsty, having a drink, drinking water, drinking coffee, drinking tea], close: [eating, coffee, tea, water, cup, bottle], motion: act_drinking, say: someone drinking}
-    - {word: laughing, synonyms: [laugh, laughs, laughter, giggling, giggle, tickled, tickling, funny], close: [happy, joke, smiling, crazy], motion: act_laughing, say: someone laughing}
-    - {word: angry, synonyms: [mad, furious, cross, annoyed, anger, rage, grumpy], close: [upset, sad, fighting, shouting], motion: act_angry, say: someone angry}
-    - {word: runner, synonyms: [running, run, sprinter, sprint, race, racing, athlete, ready to run, jogger], close: [sport, marathon, start, jogging], motion: act_runner}
-    - {word: push-ups, synonyms: [push up, pushup, press up, press-up, doing push-ups], close: [exercise, exercising, workout, sport, gym, fitness, plank, training], motion: act_pushups, say: someone doing push-ups}
-    - {word: moonwalk, synonyms: [moonwalking, moon walk, moonwalker, michael jackson], close: [dance, dancing, dancer, walking, walk, backwards], motion: act_moonwalk, say: the moonwalk}
+    - {word: flamingo, synonyms: [bird on one leg, standing on one leg, one leg, stork, crane, yoga], close: [bird, heron, balance, balancing], motion: act_flamingo, hint: "It's a pink animal!"}
+    - {word: air kiss, synonyms: [kiss, kissing, blowing a kiss, blow a kiss, in love], close: [love, heart, hello, goodbye], motion: act_kiss, say: an air kiss, hint: "You send it to someone you like!"}
+    - {word: dab, synonyms: [dabbing, dab dance], close: [dance, dancing, dancer, sneeze, sneezing], motion: act_dab, say: the dab, hint: "It's a famous dance move!"}
+    - {word: bodybuilder, synonyms: [strong, muscles, muscle, strongman, gym, body builder, bodybuilding], close: [superhero, weightlifter, weightlifting, sport, fitness, workout], motion: act_bodybuilder, hint: "Think of lifting weights!"}
+    - {word: drinking, synonyms: [drink, drinks, thirsty, having a drink, drinking water, drinking coffee, drinking tea], close: [eating, coffee, tea, water, cup, bottle], motion: act_drinking, say: someone drinking, hint: "You do it with a cup!"}
+    - {word: laughing, synonyms: [laugh, laughs, laughter, giggling, giggle, tickled, tickling, funny], close: [happy, joke, smiling, crazy], motion: act_laughing, say: someone laughing, hint: "You do it after a good joke!"}
+    - {word: angry, synonyms: [mad, furious, cross, annoyed, anger, rage, grumpy], close: [upset, sad, fighting, shouting], motion: act_angry, say: someone angry, hint: "It's a feeling!"}
+    - {word: runner, synonyms: [running, run, sprinter, sprint, race, racing, athlete, ready to run, jogger], close: [sport, marathon, start, jogging], motion: act_runner, hint: "It's a sport with your legs!"}
+    - {word: push-ups, synonyms: [push up, pushup, press up, press-up, doing push-ups], close: [exercise, exercising, workout, sport, gym, fitness, plank, training], motion: act_pushups, say: someone doing push-ups, hint: "It's an exercise on the floor!"}
+    - {word: moonwalk, synonyms: [moonwalking, moon walk, moonwalker, michael jackson], close: [dance, dancing, dancer, walking, walk, backwards], motion: act_moonwalk, say: the moonwalk, hint: "It's a famous dance move!"}
 
 quick_draw:               # the quick-draw duel
   rounds: 3               # best of 3: the first to win 2 rounds wins
@@ -62,11 +86,7 @@ quick_draw:               # the quick-draw duel
   slow_motion_give_up_s: 8
   bang_words: [bang, bam, boom, pow, pew, shoot, shot, fire, peng]  # slow-motion duel only
 
-# --- M6 (not built yet; kept here so the file matches docs/GAMES.md §6) ----------------------
-crocodile_human:
-  categories: [animal, sport, job]
-  burst_frames: 5
-  burst_interval_ms: 600
+# --- M6 games ----------------------------------------------------------------------------------
 staring:
   robot_loses_after_s: [8, 15]
   min_fps_for_detect: 10
@@ -78,3 +98,30 @@ rps_arms:
     rock: [rock, stone, fist]
     paper: [paper, flat hand, open hand]
     scissors: [scissors, scissor, cut]
+
+# reverse_crocodile ("you act, I guess"): the participant acts something out, Pipi watches
+# through the laptop webcam and guesses with gpt-5-nano (image input). Needs the webcam
+# (not with --no-camera / without the vision extra) AND the OpenAI key (not offline).
+# Privacy: one downscaled JPEG per snapshot, in memory only; it is sent to OpenAI during this
+# game only and never written to disk or to the log (docs/LOGGING_AND_STUDY.md).
+reverse_crocodile:
+  rounds: 2               # rounds per game (every mode)
+  first_snapshot_s: 2     # after "go": time to start acting before the first snapshot
+  snapshot_every_s: 3     # one webcam snapshot this often (a slow model call delays the next)
+  confidence_threshold: 0.6  # a guess at least this sure is said at once ...
+  frames_per_guess: 3     # ... otherwise the best guess after this many snapshots
+  max_guesses: 3          # spoken guesses per round, then "You got me! What was it?"
+  max_round_s: 45         # same after this long
+  answer_s: 6             # waiting for "yes" / "no" (and for the answer to "what was it?")
+  vision_timeout_s: 8     # one snapshot + one gpt-5-nano call; then it counts as a failure
+  max_failures: 2         # failed calls in a row -> a short line, game_fallback, the game ends
+  image_long_side_px: 512 # downscaled before sending (in memory only)
+  jpeg_quality: 70
+  image_detail: low       # OpenAI image detail: low = fastest and cheapest
+  reasoning_effort: minimal
+  max_output_tokens: 400  # includes gpt-5-nano's hidden reasoning tokens
+  prompt_file: prompts/reverse_crocodile.txt  # relative to this file's folder
+  # quoted: YAML would read a bare yes / no / true as a boolean
+  yes_words: ["yes", "yeah", "yep", "yup", "correct", "right", "exactly", "true", "got it",
+              "you got it", "that's it", "bingo", "indeed"]
+  no_words: ["no", "nope", "nah", "wrong", "not", "incorrect", "nothing like"]

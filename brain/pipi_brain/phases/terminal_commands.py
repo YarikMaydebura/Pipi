@@ -20,7 +20,8 @@ Experimenter commands (same as the WoZ panel):
   /endgame          end the current game     /robot fake|real  swap robot body
   /eyes STATE       set eyes                 /motion NAME   play a motion
   /pause  /resume   freeze / continue        /stop          EMERGENCY STOP
-  /end              end the session          /help          this text"""
+  /hush             stop talking (now)       /end           end the session
+  /help             this text"""
 
 _SIMPLE = {
     "/start": "start_session",
@@ -31,6 +32,7 @@ _SIMPLE = {
     "/pause": "pause",
     "/resume": "resume",
     "/stop": "emergency_stop",
+    "/hush": "hush",
     "/end": "end_session",
     "/quit": "end_session",
 }

@@ -7,26 +7,30 @@ export type CommandName = WozCommandName;
 export type ReasonValue = WozReason;
 export type ArgValue = string | number | boolean;
 
-/** Games the brain can run now (M4); listed first in the start_game control. */
-export const AVAILABLE_GAMES = ['crocodile_robot', 'quick_draw'] as const;
-/** Games planned for a later milestone: still offered, marked "(later)"; the brain refuses them. */
-export const LATER_GAMES = ['staring', 'rps_arms', 'crocodile_human'] as const;
-export const GAMES = [...AVAILABLE_GAMES, ...LATER_GAMES] as const;
+/**
+ * The games Pipi offers (config/games.yaml `offered`, in that order); listed first in the
+ * start_game control. reverse_crocodile needs the webcam + gpt-5-nano: without them the brain
+ * refuses it.
+ */
+export const AVAILABLE_GAMES = ['crocodile_robot', 'staring', 'reverse_crocodile'] as const;
+/** Built games Pipi no longer offers (the real robot cannot show them well): WoZ only. */
+export const NOT_OFFERED_GAMES = ['quick_draw', 'rps_arms'] as const;
+export const GAMES = [...AVAILABLE_GAMES, ...NOT_OFFERED_GAMES] as const;
 
 const GAME_NAMES: Readonly<Record<(typeof GAMES)[number], string>> = {
   crocodile_robot: 'Crocodile — robot acts, you guess',
-  quick_draw: 'Quick-draw duel',
   staring: 'Staring contest',
+  reverse_crocodile: 'Reverse crocodile — you act, robot guesses',
+  quick_draw: 'Quick-draw duel',
   rps_arms: 'Arm rock-paper-scissors',
-  crocodile_human: 'Crocodile — you act, robot guesses',
 };
 
-/** What the start_game control shows for each game id, e.g. "Staring contest (later)". */
+/** What the start_game control shows for each game id, e.g. "Quick-draw duel (not offered)". */
 export const GAME_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
   GAMES.map((game) => [
     game,
-    (LATER_GAMES as readonly string[]).includes(game)
-      ? `${GAME_NAMES[game]} (later)`
+    (NOT_OFFERED_GAMES as readonly string[]).includes(game)
+      ? `${GAME_NAMES[game]} (not offered)`
       : GAME_NAMES[game],
   ]),
 );
@@ -208,6 +212,14 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
     confirm: false,
   },
   {
+    name: 'hush',
+    label: 'Stop talking',
+    group: 'speech',
+    hint: 'Silence Pipi now; the phase goes on and Pipi listens',
+    fields: [],
+    confirm: false,
+  },
+  {
     name: 'next_phase',
     label: 'Next phase',
     group: 'flow',
@@ -357,6 +369,10 @@ export const REASONS: readonly { readonly value: ReasonValue; readonly label: st
 
 /** The emergency stop never waits for a form; this note marks it in the log. */
 export const EMERGENCY_NOTE = 'Emergency stop button';
+/** "Stop talking" is one tap too (Pipi must stop NOW); this note marks it in the log. */
+export const HUSH_NOTE = 'Stop talking button';
+/** Commands with their own always-visible button: never in the composer's command groups. */
+export const ONE_TAP_COMMANDS: readonly CommandName[] = ['emergency_stop', 'hush'];
 
 export function specFor(name: CommandName): CommandSpec {
   const spec = COMMAND_SPECS.find((candidate) => candidate.name === name);
@@ -434,12 +450,26 @@ export function validateCommandForm(form: CommandForm): FormResult {
   };
 }
 
-/** The emergency stop uses the chosen reason if there is a valid one, else "other" + a note. */
-export function emergencyPayload(reason: string, note: string): CommandPayload {
+/** A one-tap command uses the chosen reason if there is a valid one, else "other" + a note. */
+function oneTapPayload(
+  command: CommandName,
+  reason: string,
+  note: string,
+  defaultNote: string,
+): CommandPayload {
   const trimmed = note.trim();
   const chosen: ReasonValue =
     isReason(reason) && (reason !== 'other' || trimmed !== '') ? reason : 'other';
-  return { command: 'emergency_stop', args: {}, reason: chosen, note: trimmed || EMERGENCY_NOTE };
+  return { command, args: {}, reason: chosen, note: trimmed || defaultNote };
+}
+
+export function emergencyPayload(reason: string, note: string): CommandPayload {
+  return oneTapPayload('emergency_stop', reason, note, EMERGENCY_NOTE);
+}
+
+/** "Stop talking": same reason rule as the emergency stop. */
+export function hushPayload(reason: string, note: string): CommandPayload {
+  return oneTapPayload('hush', reason, note, HUSH_NOTE);
 }
 
 /** Short human summary of a command for the log list, e.g. "goto_phase phase=CHAT". */

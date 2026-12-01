@@ -2,7 +2,7 @@
 // Open it as http://<brain-laptop-ip>:8766/woz/?token=<WOZ_TOKEN> (or `npm run dev` -> /woz/).
 import './woz.css';
 import { makeWozCommand, type WozCommand } from '@pipi/shared';
-import { emergencyPayload, type CommandPayload } from './commands';
+import { emergencyPayload, hushPayload, type CommandPayload } from './commands';
 import { createComposer } from './composer';
 import { WozConnection, tokenFromSearch, wozSocketUrl } from './connection';
 import { byId } from './dom';
@@ -25,6 +25,7 @@ function dispatch(event: PanelEvent): void {
   state = reduce(state, event);
   composer.setEnabled(state.connection === 'open');
   byId<HTMLButtonElement>('estop').disabled = state.connection !== 'open';
+  byId<HTMLButtonElement>('hush').disabled = state.connection !== 'open';
   renderAll(state, Date.now(), tokenMissing);
 }
 
@@ -53,6 +54,13 @@ byId('estop').addEventListener('click', () => {
   const draft = composer.draftReason();
   const failure = sendPayload(emergencyPayload(draft.reason, draft.note));
   if (failure) console.error(`emergency stop not sent: ${failure}`);
+});
+
+// "Stop talking": one tap, Pipi stops the current line on the active body (phase unchanged).
+byId('hush').addEventListener('click', () => {
+  const draft = composer.draftReason();
+  const failure = sendPayload(hushPayload(draft.reason, draft.note));
+  if (failure) console.error(`stop talking not sent: ${failure}`);
 });
 
 byId('retry').addEventListener('click', () => connection.retryNow());

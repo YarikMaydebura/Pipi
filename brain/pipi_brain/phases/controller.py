@@ -29,6 +29,7 @@ from pipi_brain.config import AppConfig
 from pipi_brain.cues import cue_checklist
 from pipi_brain.dialogue.content import DialogueContent
 from pipi_brain.dialogue.llm import DialogueEngine
+from pipi_brain.games.crocodile import HINT_LINE, CrocodileRobot
 from pipi_brain.games.setup import GameSetup, check_session, load_game_setup
 from pipi_brain.latency import summarize_turns
 from pipi_brain.logging_study import StudyLogger
@@ -56,6 +57,7 @@ from pipi_brain.phases.flow import (
     successor,
 )
 from pipi_brain.phases.inputs import UserInputSource
+from pipi_brain.phases.speaking import BargeInListener, BargeInPolicy
 from pipi_brain.phases.state import SessionState
 from pipi_brain.phases.timers import Countdown, PauseState, SafePoints
 from pipi_brain.phases.voice import Voice, VoiceSettings
@@ -67,10 +69,13 @@ from pipi_brain.speech.bang import BangDetector
 from pipi_brain.speech.base import Speaker, SpeechToText, TextToSpeech
 from pipi_brain.speech.tts_cache import TtsCache
 from pipi_brain.vision.base import BlinkDetector
+from pipi_brain.vision.snapshots import SnapshotCamera
+from pipi_brain.vision.vision_model import VisionModel
 from pipi_brain.woz_api import CommandOutcome, WozListener
 
 Handler = Callable[[PhaseContext], Awaitable[Next]]
 ACTIVE_BODIES = frozenset(get_args(ActiveBody))
+PIPI_CLICK = "pipi"  # user_click target of a click on Pipi itself (desktop-pet main.ts)
 
 
 @dataclass(frozen=True)
@@ -88,7 +93,10 @@ class SessionDeps:
     tts_cache: TtsCache | None = None
     bang_detector: BangDetector | None = None  # quick-draw duel; None = typed / slow motion
     blink_detector: BlinkDetector | None = None  # staring contest; None = pretend mode
+    snapshot_camera: SnapshotCamera | None = None  # reverse_crocodile; None = not offered
+    vision_model: VisionModel | None = None  # reverse_crocodile (gpt-5-nano); None = not offered
     rng: random.Random | None = None  # games' randomness; tests pass a seeded one
+    barge_in: BargeInListener | None = None  # the microphone while Pipi speaks; None = typed
 
 
 @dataclass(frozen=True)
@@ -163,10 +171,13 @@ class SessionController:
                 tts_timeout_s=app.timeouts.tts_s,
                 playback_margin_s=app.timeouts.playback_margin_s,
                 thinking_delay_s=app.session.thinking_delay_ms / 1000,
+                barge_in=BargeInPolicy.from_config(app.audio.barge_in, frame_ms=app.audio.frame_ms),
             ),
             on_spoken=lambda text: self.state.add_turn("pipi", text),
             on_latency=self._add_latency,
             emit=emit,
+            phase=lambda: self.state.phase,
+            listener=deps.barge_in,
         )
         self.ctx = PhaseContext(
             app=app,
@@ -189,6 +200,8 @@ class SessionController:
             reading_text=reading_text,
             bang_detector=deps.bang_detector,
             blink_detector=deps.blink_detector,
+            snapshot_camera=deps.snapshot_camera,
+            vision_model=deps.vision_model,
         )
         self._directives: asyncio.Queue[Directive] = asyncio.Queue()
         self._phase_task: asyncio.Task[Next] | None = None
@@ -284,11 +297,13 @@ class SessionController:
         """Run the session from SETUP to END; returns the summary (also on Ctrl+C: written)."""
         self.log_session_start()
         background = [asyncio.ensure_future(self._watch()), asyncio.ensure_future(self._prewarm())]
+        unsubscribe = self.bodies.subscribe_pet_clicks(self._on_pet_click)
         reason = "interrupted"
         try:
             await self._loop()
             reason = "completed"
         finally:
+            unsubscribe()
             try:
                 await cancel_and_wait([*background, *self.woz_tasks])
             finally:  # also when interrupted again while stopping: the log gets its summary
@@ -445,6 +460,14 @@ class SessionController:
         self._emit(f"  [phase] {previous} -> {target} ({outcome.trigger})")
         self.push_state()
 
+    def _on_pet_click(self, target: str) -> None:
+        """A click on Pipi while it speaks (conversational phases) = "stop talking".
+
+        Otherwise nothing changes: the click is logged as ``body_message`` by the body anyway.
+        """
+        if target == PIPI_CLICK and self.voice.click_hushes():
+            self.voice.hush("click", only_if_playing=True)
+
     # --- background ----------------------------------------------------------------------------
 
     async def _watch(self) -> None:
@@ -490,6 +513,8 @@ class SessionController:
             for text in variants.values()
             if "{" not in text
         ]
+        texts += [text for fillers in self.content.filler_lines.values() for text in fillers]
+        texts += self._game_line_texts()
         settings = self.app.tts_cache
         report = await cache.prewarm(
             texts, timeout_s=settings.prewarm_timeout_s, concurrency=settings.prewarm_concurrency
@@ -499,6 +524,14 @@ class SessionController:
             self.events.alert(
                 "warning", f"TTS cache: {report.failed} fixed lines not ready (played live later)."
             )
+
+    def _game_line_texts(self) -> list[str]:
+        """Crocodile hints are spoken while the robot acts: pre-synthesize every
+        "Here's a hint: ..." so a hint plays instantly (all persona variants)."""
+        crocodile = self.registry.implementation("crocodile_robot")
+        hints = crocodile.hint_values() if isinstance(crocodile, CrocodileRobot) else ()
+        templates = self.content.lines.get(HINT_LINE, {}).values()
+        return [template.format(hint=hint) for template in templates for hint in hints]
 
     # --- helpers -------------------------------------------------------------------------------
 
@@ -538,11 +571,14 @@ class SessionController:
             "game_loop": app.session.game_loop,
             "games": {
                 "built": [game.id for game in self.registry.registered],
+                "offered": list(self.registry.offered),
                 "first_game": app.session.first_game,
                 "default_game": app.session.default_game,
                 "good_sport": self.games.config.good_sport,
                 "bang_detector": self._deps.bang_detector is not None,
                 "blink_detector": self._deps.blink_detector is not None,
+                "snapshot_camera": self._deps.snapshot_camera is not None,
+                "vision_model": self._deps.vision_model is not None,
             },
             # what participants could actually notice (cues.py), and what the config intends
             "cue_checklist": self.cue_checklist(),
@@ -556,7 +592,7 @@ class SessionController:
             self.app.cues,
             self.bodies.robot_name,
             self.bodies.robot,
-            webcam=self._deps.blink_detector is not None,
+            webcam=self._deps.blink_detector is not None or self._deps.snapshot_camera is not None,
         )
 
     def _finalize(self, reason: str) -> dict[str, Any]:

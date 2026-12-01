@@ -97,8 +97,8 @@ def test_speech_followed_by_silence_gives_one_utterance(vad_config: VadConfig) -
     utt = utterances[0]
     assert not utt.truncated
     assert utt.started_at == pytest.approx(frames[20].captured_at)
-    # pre-roll (300 ms -> 10 frames) + 30 speech frames + 22 silence frames (>= 700 ms)
-    assert len(utt.samples) == (10 + 30 + 22) * 512
+    # pre-roll (300 ms -> 10 frames) + 30 speech frames + 18 silence frames (>= 550 ms)
+    assert len(utt.samples) == (10 + 30 + 18) * 512
 
 
 def test_short_blip_is_dropped(vad_config: VadConfig) -> None:
@@ -107,10 +107,10 @@ def test_short_blip_is_dropped(vad_config: VadConfig) -> None:
 
 
 def test_short_pause_inside_speech_does_not_end_the_utterance(vad_config: VadConfig) -> None:
-    frames = make_frames([(0.5, 20), (0, 10), (0.5, 20), (0, 40)])  # 320 ms pause < 700 ms
+    frames = make_frames([(0.5, 20), (0, 10), (0.5, 20), (0, 40)])  # 320 ms pause < 550 ms
     utterances = _push_all(_segmenter(vad_config, pre_roll_ms=0), frames)
     assert len(utterances) == 1
-    assert len(utterances[0].samples) == (20 + 10 + 20 + 22) * 512
+    assert len(utterances[0].samples) == (20 + 10 + 20 + 18) * 512
 
 
 def test_long_speech_is_truncated_at_max_length(vad_config: VadConfig) -> None:
@@ -304,3 +304,36 @@ async def test_tts_adapter_requests_raw_pcm() -> None:
         "nova",
         "pcm",
     )
+
+
+async def test_stt_adapter_omits_language_when_not_set() -> None:
+    sent: dict[str, Any] = {}
+
+    async def create(**kwargs: Any) -> Any:
+        sent.update(kwargs)
+        return SimpleNamespace(text="hallo")
+
+    client: Any = SimpleNamespace(
+        audio=SimpleNamespace(transcriptions=SimpleNamespace(create=create))
+    )
+    stt = OpenAISpeechToText(client, model="gpt-4o-mini-transcribe", language=None)
+    assert await stt.transcribe(b"RIFF...") == "hallo"
+    assert "language" not in sent
+
+
+async def test_tts_adapter_sends_style_instructions_only_when_set() -> None:
+    sent: list[dict[str, Any]] = []
+
+    async def create(**kwargs: Any) -> Any:
+        sent.append(kwargs)
+        return SimpleNamespace(content=b"\x00\x00" * 240)
+
+    client: Any = SimpleNamespace(audio=SimpleNamespace(speech=SimpleNamespace(create=create)))
+    styled = OpenAITextToSpeech(
+        client, model="gpt-4o-mini-tts", voice="sage", instructions="Voice: warm."
+    )
+    await styled.synthesize("Hi!")
+    plain = OpenAITextToSpeech(client, model="gpt-4o-mini-tts", voice="sage")
+    await plain.synthesize("Hi!")
+    assert sent[0]["instructions"] == "Voice: warm." and sent[0]["voice"] == "sage"
+    assert "instructions" not in sent[1]

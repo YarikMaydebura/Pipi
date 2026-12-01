@@ -118,6 +118,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             persona_id=args.persona,
             typed_input=True,
             camera=not args.no_camera,
+            vision_llm=False,  # no LLM: reverse_crocodile (webcam + gpt-5-nano) is not offered
             robot=args.robot,
         )
         woz_factory = functools.partial(serve_woz, loaded=loaded) if args.woz else None
