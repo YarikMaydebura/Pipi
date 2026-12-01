@@ -15,6 +15,8 @@
   --bubble-paper: #f6fbf8;
   --bubble-edge: #bfe6d8;
   --text-bubble: 15px;
+  --text-bubble-medium: 14px;
+  --text-bubble-long: 12.5px;
   /* Showcase mode: sizes follow the (bigger) window, so they are in vw. 15px / 320px = 4.7vw. */
   --text-bubble-showcase: 4.7vw;
   --text-showcase: 4.4vw;
@@ -120,6 +122,18 @@ body.is-dragging {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 5;
   line-clamp: 5;
+}
+
+/* Long lines: smaller text and at most 4 lines, so the bubble never reaches Pipi's face. */
+.speech-bubble[data-size='medium'] .speech-bubble-text {
+  font-size: var(--text-bubble-medium);
+}
+
+.speech-bubble[data-size='long'] .speech-bubble-text {
+  font-size: var(--text-bubble-long);
+  line-height: 1.26;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 
 @media (prefers-reduced-motion: reduce) {
