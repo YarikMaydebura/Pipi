@@ -51,7 +51,7 @@ def cue_checklist(
     if webcam and camera == "none":
         camera = "webcam"
     return {
-        "same_name": True,  # Pipi greets by name in both bodies ("Ta-da! Hi again, <name>!")
+        "same_name": True,  # Pipi greets by name in both bodies ("Hop! ... Hi again, <name>!")
         "same_persona": True,  # one persona for the whole session
         "shared_memory": cues.memory_references,
         "same_eyes": robot_side["same_eyes"] if cues.same_eyes else "none",

@@ -62,10 +62,12 @@ lines:
     witty: "Break time! Hold on, I'm jumping into my robot body!"
   migration_unavailable:
     default: "Hmm, my robot body is still asleep. Let's take our break right here on the screen!"
+  # Signature phrase "Hop!" in both bodies (also return_fallback: "Hop! Back on your screen!").
+  # Not "Ta-da": the Alpha Mini's built-in voice cannot say it (Dec 2).
   robot_wake:
-    default: "Ta-da! Hi again, {name}!"
+    default: "Hop! I made it! Hi again, {name}!"
   robot_wake_noname:
-    default: "Ta-da! Hi again!"
+    default: "Hop! I made it! Hi again!"
   robot_wake_plain:
     default: "Hi again, {name}! It's me, Pipi."
   robot_wake_plain_noname:

@@ -15,3 +15,6 @@ woz:
 
 session:
   return_end_s: null      # the experimenter ends the session in the WoZ panel
+  # The bee article (FOCUS word help). Local only (copyrighted, the repo is public):
+  # copy config/reading/bees_waggle.txt to every study laptop; missing -> the brain won't start.
+  reading_text_file: reading/bees_waggle.txt

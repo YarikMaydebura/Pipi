@@ -94,11 +94,12 @@ async def test_session_prewarms_and_plays_fixed_lines_from_the_cache(
     assert report["lines"] > 20 and report["failed"] == 0
     spoken = [d for d in s.data("turn") if d["speaker"] == "pipi"]
     # the log has the line with the name redacted (privacy); the robot said it in full
-    assert "Ta-da! Hi again, [NAME]!" in [d["text"] for d in spoken]
+    assert "Hop! I made it! Hi again, [NAME]!" in [d["text"] for d in spoken]
     assert any(d["tts_cached"] for d in spoken if d.get("line_id"))
     # no participant data on disk: lines with the name are never cached
     assert s.ctl.voice._cache is not None  # type: ignore[attr-defined]
-    assert not s.ctl.voice._cache.path_for("Ta-da! Hi again, Lena!").exists()  # type: ignore[attr-defined]
+    named = "Hop! I made it! Hi again, Lena!"
+    assert not s.ctl.voice._cache.path_for(named).exists()  # type: ignore[attr-defined]
 
 
 def test_key_depends_on_the_voice_style_instructions() -> None:

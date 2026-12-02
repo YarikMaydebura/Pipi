@@ -131,7 +131,7 @@ async def test_migration_choreography_is_exact(
     assert moves[announce + 1] == ("desktop_pet", "deactivate", "jump_out")
     assert moves[announce + 2] == ("fake_robot", "activate", "wake_up")
     assert moves[announce + 3] == ("fake_robot", "motion", "signature_wave")
-    assert moves[announce + 4] == ("fake_robot", "speak", "Ta-da! Hi again, Lena!")
+    assert moves[announce + 4] == ("fake_robot", "speak", "Hop! I made it! Hi again, Lena!")
     sleep = moves.index(("fake_robot", "deactivate", "sleep"))
     assert moves[sleep + 1] == ("desktop_pet", "activate", "jump_in")
     out_end = [d for d in s.data("migration") if d["stage"] == "end" and d["direction"] == "out"]

@@ -1,6 +1,8 @@
 """ROBOT_WAKE: the robot greets the participant by name with the signature phrase + gesture.
 
-"Ta-da! Hi again, {name}!" with ``signature_wave`` (the same wave the pet did before jumping).
+"Hop! I made it! Hi again, {name}!" with ``signature_wave`` (the same wave the pet did before
+jumping). "Hop!" is the signature phrase in both bodies (not "Ta-da": the Alpha Mini's built-in
+voice cannot say it).
 The line was prefetched during the migration, so it starts right after the robot wakes up.
 Cue flags (config ``cues``) can switch off the phrase, the gesture or the name.
 """

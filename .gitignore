@@ -52,3 +52,6 @@ tts_cache/
 Thumbs.db
 .idea/
 .vscode/
+
+# --- Study reading text (copyrighted article: local only, the repo is public) ---
+config/reading/
