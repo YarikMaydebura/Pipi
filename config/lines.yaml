@@ -91,6 +91,15 @@ lines:
     witty: "Ooh, game time! We can play {options}. Which one?"
   game_offer_one:     # only one game can be played right now
     default: "Okay! Do you want to play {options}?"
+  # Study: Crocodile always comes first ("let's play" in CHAT).
+  game_first_then:    # {first} = Crocodile, {options} = the games for after it
+    default: "Okay! We start with {first}, and after that you can pick {options}."
+    calm: "Sure. We start with {first}, and after that you can pick {options}."
+    witty: "Game time! We warm up with {first}, and after that you can pick {options}."
+  game_first_wish:    # they named another game: it comes right after Crocodile
+    default: "Ooh, {game}! First a quick round of {first}, then {game}."
+  game_wish_next:     # after Crocodile: the game they asked for in CHAT
+    default: "And now {game}, like you wanted!"
   game_unavailable:
     default: "I can't play that one yet. How about {options}?"
   game_chosen:

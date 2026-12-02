@@ -1,7 +1,9 @@
 """GAME_CROCODILE, GAME_MENU, GAME_CHOSEN (docs/INTERACTION_FLOW.md, docs/GAMES.md §4-5).
 
 - GAME_CROCODILE plays the fixed first game (``session.first_game``; study: always
-  ``crocodile_robot``). Demo mode has no fixed first game: straight to the menu.
+  ``crocodile_robot``, so every participant starts the same way). A game the participant named
+  in CHAT ("can we play the staring contest?") is played right after it, without the menu.
+  Demo mode has no fixed first game: straight to the menu.
 - GAME_MENU: "What do you want to play next?" Only games that are built AND possible right
   now are offered. The answer goes to the LLM intent parser (keyword map as the fallback).
   One clarifying question; a second failure or silence -> the default game.
@@ -48,7 +50,18 @@ async def run_crocodile(ctx: PhaseContext) -> Next:
     first = ctx.session.first_game
     if first is None:  # demo: any game first
         return Next("GAME_MENU")
-    return _after_game(ctx, "GAME_CROCODILE", await _play(ctx, first))
+    outcome = await _play(ctx, first)
+    # Cleared only now: after an emergency stop, `resume` replays Crocodile with the wish kept.
+    wish, ctx.state.next_game = ctx.state.next_game, None
+    after = _after_game(ctx, "GAME_CROCODILE", outcome)
+    if wish is None or after.phase != "GAME_MENU":
+        return after
+    game = ctx.registry.implementation(wish)
+    if game is None or not ctx.registry.offerable(game, capabilities(ctx)):
+        return after  # no longer possible (e.g. the camera failed): the normal menu
+    ctx.state.chosen_game = wish
+    await ctx.say_line("game_wish_next", gesture="excited", game=game.info.phrase)
+    return Next("GAME_CHOSEN", after.trigger)
 
 
 async def run_chosen(ctx: PhaseContext) -> Next:
@@ -96,8 +109,10 @@ async def choose_from_chat(ctx: PhaseContext, wish: PlayWish, heard: Heard) -> N
     A named game Pipi offers starts right away ("Okay, Crocodile it is!"). Otherwise Pipi
     names the offered games ("Okay! We can play Crocodile or a staring contest. Which one?")
     and listens exactly like the menu (one clarifying question, then the default game). The
-    chosen game is the first game of the break: the fixed first game (study: Crocodile) runs in
-    GAME_CROCODILE (then the menu as usual), any other game in GAME_CHOSEN.
+    chosen game is the first game of the break (demo).
+
+    Study (a fixed first game that can be played now): Crocodile always comes first, see
+    ``_first_game_first``.
     """
     game_ctx = SessionGameContext(ctx)
     available = ctx.registry.available(game_ctx.capabilities)
@@ -107,6 +122,8 @@ async def choose_from_chat(ctx: PhaseContext, wish: PlayWish, heard: Heard) -> N
         ctx.events.alert("warning", "No game can be played right now: Pipi says goodbye.")
         return Next("ROBOT_GOODBYE")
     offered = {game.id: game.info for game in available}
+    if ctx.session.first_game in offered:
+        return await _first_game_first(ctx, wish, heard, offered)
     options = spoken_options(list(offered.values()))
     if wish.game in offered:
         _log_choice(ctx, heard.text, wish.game, wish.method, context="chat")
@@ -127,6 +144,37 @@ async def choose_from_chat(ctx: PhaseContext, wish: PlayWish, heard: Heard) -> N
     return _first_game(ctx, choice, trigger)
 
 
+async def _first_game_first(
+    ctx: PhaseContext, wish: PlayWish, heard: Heard, offered: dict[str, GameInfo]
+) -> Next:
+    """Study: "let's play" always starts the fixed first game, so every participant plays
+    Crocodile first. Pipi says what comes after it; a game they named is kept for right after
+    Crocodile (``state.next_game``), anything else is chosen in the menu as usual."""
+    first = str(ctx.session.first_game)
+    timing = {"start": heard.start, "stt_ms": heard.stt_ms}
+    extra: dict[str, Any] = {"context": "chat", "after": first}
+    first_phrase = offered[first].phrase
+    later = [info for game_id, info in offered.items() if game_id != first]
+    if wish.game == first:
+        _log_choice(ctx, heard.text, first, wish.method, context="chat")
+        await ctx.say_line("game_chosen", gesture="excited", game=first_phrase, **timing)
+    elif wish.game in offered:
+        _log_choice(ctx, heard.text, wish.game, wish.method, **extra)
+        ctx.state.next_game = wish.game
+        phrase = offered[wish.game].phrase
+        values = {"game": phrase, "first": first_phrase, **timing}
+        await ctx.say_line("game_first_wish", gesture="excited", **values)
+    else:  # no game named, or one Pipi does not offer (logged as such)
+        unavailable = {"available": False} if wish.game is not None else {}
+        _log_choice(ctx, heard.text, wish.game, wish.method, action="play", **unavailable, **extra)
+        if later:
+            values = {"first": first_phrase, "options": spoken_options(later), **timing}
+            await ctx.say_line("game_first_then", gesture="excited", **values)
+        else:
+            await ctx.say_line("game_chosen", gesture="excited", game=first_phrase, **timing)
+    return Next("GAME_CROCODILE", "user")
+
+
 def _first_game(ctx: PhaseContext, game_id: str, trigger: Trigger) -> Next:
     if game_id == ctx.session.first_game:
         return Next("GAME_CROCODILE", trigger)
@@ -145,6 +193,7 @@ async def run_menu(ctx: PhaseContext) -> Next:
         ctx.events.alert("warning", "No game can be played right now: Pipi says goodbye.")
         return Next("ROBOT_GOODBYE")
     options = spoken_options([game.info for game in available])
+    ctx.state.next_game = None  # the menu asks again (e.g. the WoZ jumped here)
     question = "game_menu" if len(available) > 1 else "game_menu_one"
     await ctx.say_line(question, gesture="think", options=options)
     choice, trigger = await _ask_game(ctx, game_ctx, available, options)
