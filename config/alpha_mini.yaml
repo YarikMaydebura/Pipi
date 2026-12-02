@@ -385,18 +385,15 @@ lab_moves:
         - {time: 3200, data: {body.arms.right.upper.pitch: -1.2, body.arms.left.upper.pitch: -0.7, body.arms.right.lower.roll: -0.6, body.arms.left.lower.roll: -0.6, body.head.pitch: 0.0}}
     - rest: 800
 
-  act_kungfu:  # OK: stance turned sideways, a high block, then a straight punch each side, a bow of the head
+  act_kungfu:  # OK (Nov 27), shortened Dec 2: stance, a punch each side, a bow of the head (2.9 s)
     - frames:
         - {time: 600, data: {body.arms.right.upper.pitch: -1.2, body.arms.left.upper.pitch: -1.0, body.arms.right.lower.roll: -0.8, body.arms.left.lower.roll: -0.4, body.torso.yaw: 0.35, body.head.yaw: -0.3, body.head.pitch: 0.0}}
-        - {time: 1100, data: {body.arms.right.upper.pitch: -1.2, body.arms.left.upper.pitch: -1.0, body.arms.right.lower.roll: -0.8, body.arms.left.lower.roll: -0.4, body.torso.yaw: 0.35, body.head.yaw: -0.3, body.head.pitch: 0.0}}
-        - {time: 1450, data: {body.arms.right.upper.pitch: -2.3, body.arms.left.upper.pitch: -1.0, body.arms.right.lower.roll: -0.6, body.arms.left.lower.roll: -0.4, body.torso.yaw: 0.35, body.head.yaw: -0.3, body.head.pitch: -0.08}}
-        - {time: 1850, data: {body.arms.right.upper.pitch: -1.2, body.arms.left.upper.pitch: -1.0, body.arms.right.lower.roll: -0.8, body.arms.left.lower.roll: -0.4, body.torso.yaw: 0.35, body.head.yaw: -0.3, body.head.pitch: 0.0}}
-        - {time: 2150, data: {body.arms.right.upper.pitch: -1.6, body.arms.left.upper.pitch: -1.0, body.arms.right.lower.roll: 0.0, body.arms.left.lower.roll: -0.4, body.torso.yaw: -0.1, body.head.yaw: -0.3, body.head.pitch: 0.0}}
-        - {time: 2550, data: {body.arms.right.upper.pitch: -1.2, body.arms.left.upper.pitch: -1.0, body.arms.right.lower.roll: -0.8, body.arms.left.lower.roll: -0.4, body.torso.yaw: 0.35, body.head.yaw: -0.3, body.head.pitch: 0.0}}
-        - {time: 2950, data: {body.arms.right.upper.pitch: -1.2, body.arms.left.upper.pitch: -1.0, body.arms.right.lower.roll: -0.8, body.arms.left.lower.roll: -0.4, body.torso.yaw: -0.35, body.head.yaw: 0.3, body.head.pitch: 0.0}}
-        - {time: 3250, data: {body.arms.right.upper.pitch: -1.2, body.arms.left.upper.pitch: -1.6, body.arms.right.lower.roll: -0.8, body.arms.left.lower.roll: 0.0, body.torso.yaw: 0.1, body.head.yaw: 0.3, body.head.pitch: 0.0}}
-        - {time: 3650, data: {body.arms.right.upper.pitch: -1.2, body.arms.left.upper.pitch: -1.0, body.arms.right.lower.roll: -0.8, body.arms.left.lower.roll: -0.4, body.torso.yaw: -0.35, body.head.yaw: 0.3, body.head.pitch: 0.0}}
-        - {time: 4100, data: {body.arms.right.upper.pitch: -0.6, body.arms.left.upper.pitch: -0.6, body.arms.right.lower.roll: -0.8, body.arms.left.lower.roll: -0.8, body.torso.yaw: 0.0, body.head.yaw: 0.0, body.head.pitch: 0.12}}
+        - {time: 900, data: {body.arms.right.upper.pitch: -1.6, body.arms.left.upper.pitch: -1.0, body.arms.right.lower.roll: 0.0, body.arms.left.lower.roll: -0.4, body.torso.yaw: -0.1, body.head.yaw: -0.3, body.head.pitch: 0.0}}
+        - {time: 1300, data: {body.arms.right.upper.pitch: -1.2, body.arms.left.upper.pitch: -1.0, body.arms.right.lower.roll: -0.8, body.arms.left.lower.roll: -0.4, body.torso.yaw: 0.35, body.head.yaw: -0.3, body.head.pitch: 0.0}}
+        - {time: 1700, data: {body.arms.right.upper.pitch: -1.2, body.arms.left.upper.pitch: -1.0, body.arms.right.lower.roll: -0.8, body.arms.left.lower.roll: -0.4, body.torso.yaw: -0.35, body.head.yaw: 0.3, body.head.pitch: 0.0}}
+        - {time: 2000, data: {body.arms.right.upper.pitch: -1.2, body.arms.left.upper.pitch: -1.6, body.arms.right.lower.roll: -0.8, body.arms.left.lower.roll: 0.0, body.torso.yaw: 0.1, body.head.yaw: 0.3, body.head.pitch: 0.0}}
+        - {time: 2400, data: {body.arms.right.upper.pitch: -1.2, body.arms.left.upper.pitch: -1.0, body.arms.right.lower.roll: -0.8, body.arms.left.lower.roll: -0.4, body.torso.yaw: -0.35, body.head.yaw: 0.3, body.head.pitch: 0.0}}
+        - {time: 2850, data: {body.arms.right.upper.pitch: -0.6, body.arms.left.upper.pitch: -0.6, body.arms.right.lower.roll: -0.8, body.arms.left.lower.roll: -0.8, body.torso.yaw: 0.0, body.head.yaw: 0.0, body.head.pitch: 0.12}}
     - rest: 800
   # Not moves on purpose: push-ups ("012_1", 16.5 s) and the kung fu dance ("014", 58.6 s) are
   # far too long for a Crocodile word; act_pushups / act_moonwalk stay without a move.

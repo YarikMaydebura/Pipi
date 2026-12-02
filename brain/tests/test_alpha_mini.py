@@ -158,11 +158,11 @@ def test_motions_yaml_may_only_name_existing_moves(
     dev_config: LoadedConfig, tmp_path: Path
 ) -> None:
     motions = load_motions(CONFIG_DIR / "motions.yaml")
-    assert load_robot_moves(dev_config, motions).get("act_robot") is not None
+    assert load_robot_moves(dev_config, motions).get("act_kungfu") is not None
     small = write_moves(tmp_path, {"idle": frames(**{"body.head.pitch": 0})})
     robot = dev_config.app.robot.model_copy(update={"moves_file": small})
     broken = replace(dev_config, app=dev_config.app.model_copy(update={"robot": robot}))
-    with pytest.raises(ConfigError, match="act_robot"):
+    with pytest.raises(ConfigError, match="act_kungfu"):
         load_robot_moves(broken, motions)
 
 

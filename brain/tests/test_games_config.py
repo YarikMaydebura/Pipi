@@ -167,7 +167,7 @@ def test_alpha_mini_mapping_points_only_at_known_moves() -> None:
     acting = {name for name in motions.names if name.startswith("act_")}
     verified = robot.verified_moves.names
     playable = {n for n in acting if motions.resolve(n, "alpha_mini") in verified}
-    assert playable == {"act_robot", "act_dancer"}
+    assert playable == {"act_dancer"}  # act_robot is off on the robot (team's list, Dec 2)
     assert motions.supports("alpha_mini", "crocodile", has_move=robot.moves.names.__contains__)
     for name in ("shake_head", "shrug", "act_bird", "act_kungfu", "duel_ready"):
         assert motions.resolve(name, "alpha_mini") == name

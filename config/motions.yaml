@@ -35,10 +35,10 @@ motions:
   sleep:          {group: social, fake_robot: sleep, desktop_pet: sleep, alpha_mini: sleep}
   # --- Crocodile (one per word in games.yaml) -------------------------------------------------
   act_bird:       {group: crocodile, fake_robot: act_bird, desktop_pet: null, alpha_mini: act_bird}
-  act_boxer:      {group: crocodile, fake_robot: act_boxer, desktop_pet: null, alpha_mini: act_boxer}
+  act_boxer:      {group: crocodile, fake_robot: act_boxer, desktop_pet: null, alpha_mini: null}  # real robot: not on the team's word list (Dec 2)
   act_swimmer:    {group: crocodile, fake_robot: act_swimmer, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
   act_dancer:     {group: crocodile, fake_robot: act_dancer, desktop_pet: null, alpha_mini: act_dancer}
-  act_robot:      {group: crocodile, fake_robot: act_robot, desktop_pet: null, alpha_mini: act_robot}
+  act_robot:      {group: crocodile, fake_robot: act_robot, desktop_pet: null, alpha_mini: null}  # real robot: not on the team's word list (Dec 2)
   act_sleeping:   {group: crocodile, fake_robot: act_sleeping, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
   act_superhero:  {group: crocodile, fake_robot: act_superhero, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
   act_drummer:    {group: crocodile, fake_robot: act_drummer, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
@@ -47,7 +47,7 @@ motions:
   # Measured built-ins (alpha_mini.yaml lab_moves, Nov 27): playable once use_lab_moves is on.
   act_flamingo:   {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_flamingo}
   act_kiss:       {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_kiss}
-  act_dab:        {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_dab}
+  act_dab:        {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: null}  # not on the team's word list (Dec 2)
   act_bodybuilder: {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
   act_drinking:    {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_drinking}
   act_laughing:    {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_laughing}

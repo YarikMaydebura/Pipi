@@ -138,21 +138,21 @@ REST = {
 }
 # Longer than the 6 s Crocodile repeat: the bird pose on one leg + back (the body lets a
 # running move finish instead of restarting it).
-# Crocodile words whose move was watched on the robot (Nov 27): the only ones it may act.
+# The words the real robot acts: the team's list (Dec 2), all watched in the Nov 27 lab.
 WATCHED_WORDS = {
     "act_kungfu",
-    "act_robot",
-    "act_boxer",
-    "act_bird",
-    "act_flamingo",
     "act_dancer",
-    "act_dab",
     "act_kiss",
+    "act_flamingo",
     "act_drinking",
-    "act_laughing",
     "act_angry",
     "act_runner",
+    "act_bird",
+    "act_laughing",
 }
+# Watched and fine, but not on the team's list (Dec 2): never picked on the real robot.
+DROPPED_WORDS = {"act_boxer", "act_robot", "act_dab"}
+KUNGFU_MAX_S = 3.8  # shortened Dec 2 (was 4.9 s with the rest glide)
 RPS = ("shake", "rock", "paper", "scissors")
 # a bit over 6 s: the body lets a running move finish instead of restarting it
 LONG_MOVES = {"act_flamingo", "act_angry", "act_drinking", "think"}
@@ -235,6 +235,7 @@ def test_the_session_plays_the_moves_watched_in_the_nov_27_lab() -> None:
     assert on == WATCHED_WORDS
     # rejected or never watched: never picked on the real robot
     off = {"act_swimmer", "act_drummer", "act_sleeping", "act_superhero", "act_bodybuilder"}
+    off |= DROPPED_WORDS
     assert all(motions.resolve(name, "alpha_mini") is None for name in off)
     assert all(motions.resolve(f"rps_{n}", "alpha_mini") is None for n in RPS)
 
@@ -292,7 +293,7 @@ def test_there_is_a_lab_move_for_every_robot_motion_and_word() -> None:
     assert acted <= names and "act_kungfu" in acted
     game_poses = {"stare_ready", "stare_lose", "rps_shake", "rps_rock", "rps_paper"}  # lab only
     assert game_poses | {"rps_scissors", "duel_ready", "duel_draw", "duel_hit", "duel_win"} <= names
-    assert {"act_flamingo", "act_kiss", "act_dab"} <= acted
+    assert {"act_flamingo", "act_kiss", "act_laughing"} <= acted
     # push-ups (16.5 s) and the moonwalk (walking) have no move: the word stays off
     assert {"act_pushups", "act_moonwalk"}.isdisjoint(names)
 
@@ -441,3 +442,8 @@ def test_held_moves_may_stay_and_one_straight_hop_is_fine(tmp_path: Path) -> Non
     }
     robot = load_robot_file(with_rest(tmp_path, lab_moves, held_moves=["pose"]))
     assert set(robot.lab_moves.names) == {"pose", "jab"}
+
+
+def test_kung_fu_is_short() -> None:
+    """Stance, a punch each side, a bow: no high block, no hold (Dec 2)."""
+    assert sum(behavior_s(step) for step in lab()["act_kungfu"]) <= KUNGFU_MAX_S

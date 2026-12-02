@@ -57,7 +57,7 @@ crocodile:                # crocodile_robot: the robot acts, the participant gue
     - {word: superhero, synonyms: [superman, hero, flying hero, supergirl, batman], close: [cape], motion: act_superhero, hint: "Think of comics and movies!"}
     - {word: drummer, synonyms: [drums, drumming, drum], close: [music, musician, band, guitar], motion: act_drummer, hint: "It's about music!"}
     # Real Alpha Mini only (motions.yaml): offered only when the active body can play the move.
-    - {word: kung fu fighter, synonyms: [kung fu, kungfu, karate, martial arts, ninja, bruce lee, jackie chan, shaolin], close: [boxer, boxing, fighter, fighting, fight, punching], motion: act_kungfu, hint: "Think of old action movies!"}
+    - {word: kung fu fighter, synonyms: [kung fu, kungfu, kung-fu, karate, martial arts, chinese martial arts, kicking, punching, ninja, bruce lee, jackie chan, shaolin], close: [boxer, boxing, fighter, fighting, fight], motion: act_kungfu, hint: "Think of old action movies!"}
     # Measured Alpha Mini built-ins (alpha_mini.yaml, Nov 27 lab).
     - {word: flamingo, synonyms: [bird on one leg, standing on one leg, one leg, stork, crane, yoga], close: [bird, heron, balance, balancing], motion: act_flamingo, hint: "It's a pink animal!"}
     - {word: air kiss, synonyms: [kiss, kissing, blowing a kiss, blow a kiss, in love], close: [love, heart, hello, goodbye], motion: act_kiss, say: an air kiss, hint: "You send it to someone you like!"}
