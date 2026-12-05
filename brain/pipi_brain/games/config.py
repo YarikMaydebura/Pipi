@@ -164,6 +164,17 @@ class RpsArmsConfig(_Strict):
     choice_words: dict[Literal["rock", "paper", "scissors"], list[str]]  # what counts as said
 
 
+class JustDanceConfig(_Strict):
+    """just_dance: Pipi dances, the participant copies. Nobody is scored (play-along)."""
+
+    rounds_study: int = Field(ge=1, le=5)
+    rounds_demo: int = Field(ge=1, le=9)
+    copy_s: float = Field(gt=0, le=60)  # how long the participant has to copy
+    dance_along: bool  # replay the dance while they copy, so there is something to mirror
+    count_in_s: float = Field(ge=0, le=10)  # pause between "now you!" and the replay
+    dances: tuple[Name, ...] = Field(min_length=1)  # motion names from motions.yaml
+
+
 class PlayIntentConfig(_Strict):
     """CHAT: does the participant want to play now? (docs/GAMES.md §4, "Play intent")."""
 
@@ -186,6 +197,7 @@ class GamesConfig(_Strict):
     reverse_crocodile: ReverseCrocodileConfig
     staring: StaringConfig
     rps_arms: RpsArmsConfig
+    just_dance: JustDanceConfig
 
     @model_validator(mode="after")
     def _offered_once(self) -> GamesConfig:

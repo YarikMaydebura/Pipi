@@ -309,3 +309,63 @@ async def test_in_the_study_without_the_robot_the_choice_is_free(fx: Fixtures) -
     assert FIRST_THEN not in s.pipi_said()
     assert "Okay! Do you want to play a staring contest?" in s.pipi_said()
     assert s.data("game_start")[0]["game"] == "staring"
+
+
+# --- running out of time (Dec 3 test: the timer cut a participant off mid-answer) -------------
+
+CLOSING = "Just Dance sounds so fun, let's come back to it! First, I have a challenge for you!"
+
+
+def out_of_time_session(fx: Fixtures, hand_over: list[Any]) -> Session:
+    """One exchange, then the clock is up: ``hand_over`` answers the closing LLM call."""
+    one_exchange = [OPENER, play_check(False), turn("Cool! Which one is your favourite?")]
+    return make_session(
+        *fx,
+        offered=ROBOT_GAMES,
+        script=["I play a lot of games", None, None],
+        llm=[*one_exchange, *hand_over],
+        session={"default_game": "staring", "chat_max_s": 0.5, "turn_grace_s": 0},
+    )
+
+
+async def test_running_out_of_time_hands_over_on_the_subject_it_was_on(fx: Fixtures) -> None:
+    """Pipi closes the topic in its own words instead of cutting to the games."""
+    s = out_of_time_session(fx, [turn(CLOSING)])
+    await chat_until(s, "GAME_CROCODILE")
+
+    assert CLOSING in s.pipi_said()
+    assert "chat_transition" not in s.pipi_lines()  # never the abrupt challenge line
+    moved = [c for c in s.data("phase_change") if c["from"] == "CHAT"][0]
+    assert moved["trigger"] == "timer"  # still logged as the timer ending the chat
+
+
+async def test_the_hand_over_is_told_not_to_ask_or_to_promise_a_game(fx: Fixtures) -> None:
+    """The two things that made the Dec 3 switch feel broken are ruled out in the prompt."""
+    s = out_of_time_session(fx, [turn(CLOSING)])
+    await chat_until(s, "GAME_CROCODILE")
+
+    asked = " ".join(m["content"] for call in s.chat.calls for m in call)
+    assert "Do NOT ask a question" in asked
+    assert "Do NOT name, offer or promise any game" in asked
+
+
+async def test_a_failed_hand_over_falls_back_to_the_fixed_line(fx: Fixtures) -> None:
+    # the engine retries once, so the hand-over only falls back when both attempts fail
+    s = out_of_time_session(fx, [RuntimeError("no network"), RuntimeError("again")])
+    await chat_until(s, "GAME_CROCODILE")
+
+    assert "chat_transition_timer" in s.pipi_lines()
+    assert "chat_transition" not in s.pipi_lines()
+
+
+async def test_a_chat_that_ends_on_its_own_keeps_the_normal_transition(fx: Fixtures) -> None:
+    """Exchanges used up (not the clock): the ordinary line, logged as `auto`."""
+    s = robot_session(
+        fx,
+        script=["I play a lot of games", None, None],
+        llm=[OPENER, play_check(False), turn("Cool! Which one is your favourite?")],
+    )
+    await chat_until(s, "GAME_CROCODILE")
+
+    lines = s.pipi_lines()
+    assert "chat_transition" in lines and "chat_transition_timer" not in lines

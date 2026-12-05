@@ -143,6 +143,7 @@ def test_stop_words_and_registry_hook() -> None:
         "staring",
         "rps_arms",
         "reverse_crocodile",
+        "just_dance",
     }
 
 

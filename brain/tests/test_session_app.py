@@ -235,6 +235,7 @@ async def test_session_loads_the_games_and_reports_the_bang_detector(
         "staring",
         "rps_arms",
         "reverse_crocodile",
+        "just_dance",
     ]
     assert start["games"]["bang_detector"] is False  # typed session: Enter is the bang
     assert start["components"]["bang_detector"].startswith("not used (no microphone)")

@@ -486,7 +486,14 @@ async def test_session_start_lists_the_games(fx: Fixtures) -> None:
     await s.woz("end_session")
     await task
     assert s.data("session_start")[0]["games"] == {
-        "built": ["crocodile_robot", "quick_draw", "staring", "rps_arms", "reverse_crocodile"],
+        "built": [
+            "crocodile_robot",
+            "quick_draw",
+            "staring",
+            "rps_arms",
+            "reverse_crocodile",
+            "just_dance",
+        ],
         "offered": ["crocodile_robot", "quick_draw", "staring", "rps_arms"],  # ALL_GAMES
         "first_game": "crocodile_robot",
         "default_game": "quick_draw",

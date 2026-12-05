@@ -23,6 +23,9 @@ from .session_harness import Session, make_session, turn
 Fixtures = tuple[LoadedConfig, DialogueContent, Path]
 OPENER = turn("Hi again! Did you play Valorant this week?")
 ANSWER = "Climbing is so cool!"
+# A chat the timer ends closes on its own subject (phases/chat.py ``_hand_over``), so the
+# script has one more answer after the exchange.
+CLOSING = "Hold that thought! First, I have a challenge for you!"
 # CHAT ends after 30 s; no silence re-prompt gets in the way of these scripts.
 LIMITS = {"session": {"chat_max_s": 30}, "timers": {"silence_reprompt_s": 60}}
 
@@ -36,7 +39,7 @@ def chat_session(fx: Fixtures, script: list[object], **session: object) -> Sessi
     return make_session(
         *fx,
         script=script,
-        llm=[OPENER, turn(ANSWER)],
+        llm=[OPENER, turn(ANSWER), turn(CLOSING)],
         session={**LIMITS["session"], **session},
         timers=LIMITS["timers"],
     )
@@ -72,7 +75,7 @@ async def test_participant_talking_when_time_is_up_is_heard_and_answered(
     assert chat_user_turns(s) == ["I love climbing"]
     said = s.pipi_said()
     assert ANSWER in said
-    assert said.index(ANSWER) < s.pipi_lines().index("chat_transition")  # answer, then move on
+    assert said.index(ANSWER) < said.index(CLOSING)  # answer, then move on
     [grace] = s.data("timer_grace")
     assert grace["timer"] == "chat" and grace["outcome"] == "turn_finished"
     assert 0 < grace["waited_s"] < 20
@@ -104,7 +107,8 @@ async def test_endless_talking_is_cut_after_the_grace_time(fx: Fixtures) -> None
     [grace] = s.data("timer_grace")
     assert grace["outcome"] == "grace_over" and grace["waited_s"] == pytest.approx(20, abs=0.2)
     assert chat_user_turns(s) == []  # cut mid-sentence: nothing was heard
-    assert ANSWER not in s.pipi_said()
+    asked = " ".join(m["content"] for call in s.chat.calls for m in call)
+    assert "and then and then" not in asked  # and nothing of it reached the LLM
     assert left_chat_by_timer(s)
 
 

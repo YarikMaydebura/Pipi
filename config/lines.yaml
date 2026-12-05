@@ -22,6 +22,11 @@ lines:
     default: "That sounds fun! And how do you feel about reading today?"
   greeting_fallback_done:
     default: "Thanks for telling me!"
+  # The sentence between the greeting and FOCUS's "Okay, time to read!" when the LLM is down.
+  greeting_handover:
+    default: "Thanks for telling me! Let's get you started."
+    calm: "Thank you for telling me. Let's get you started."
+    witty: "Good to know! Right, let's get to it."
   focus_fallback:
     default: "I can't look that up right now, sorry. Keep going, you're doing great!"
   chat_fallback_opener:
@@ -76,6 +81,12 @@ lines:
     default: "Okay, I have a challenge for you!"
     calm: "Okay, I have a little challenge for you."
     witty: "Okay, enough small talk. I have a challenge for you."
+  # The chat ran out of time (trigger=timer). Pipi may just have asked something, so it parks
+  # the topic instead of dropping it: an abrupt switch read as incoherent in the Dec 3 test.
+  chat_transition_timer:
+    default: "Ooh, we can come back to that! First, I have a challenge for you!"
+    calm: "Let's come back to that in a moment. First, I have a little challenge for you."
+    witty: "Hold that thought, we're coming back to it. First, a challenge for you."
   # --- Game menu (M4, docs/GAMES.md §4). {options} = the games that can be played right now,
   # e.g. "Crocodile or a duel"; {game} = how the menu names a game, e.g. "a duel". ---
   game_menu:          # a colon, not "?": {options} may start with "a duel" (lowercase)
@@ -200,6 +211,38 @@ lines:
     witty: "You blinked! Robots don't need to, you know."
   staring_admitted:
     default: "You blinked? Thanks for being honest. This one's mine!"
+
+  # --- Just Dance (docs/GAMES.md). Nobody is scored: every reaction is positive. ---
+  just_dance_rules:
+    default: "Just dance! I'll do a dance, and you copy my moves. Ready?"
+    calm: "Just dance. I'll do a dance, and you can copy my moves."
+    witty: "Just dance! I dance, you copy. No judging. Mostly because I can't see your feet."
+  just_dance_watch:
+    default: "Watch me first!"
+    calm: "Watch me first."
+    witty: "Watch closely. This is my best work."
+  just_dance_copy:
+    default: "Now you! Copy my moves!"
+    calm: "Now you. Copy my moves."
+    witty: "Your turn! Show me what you've got."
+  just_dance_praise_1:
+    default: "Woohoo! You've got the moves!"
+    calm: "Nicely done. You've got the moves."
+    witty: "Not bad at all. You might be part robot."
+  just_dance_praise_2:
+    default: "That was great! You're a natural!"
+    calm: "That was lovely. You're a natural."
+    witty: "Excellent. I'd give you a trophy if I had hands that could hold one."
+  just_dance_praise_3:
+    default: "Amazing! You dance even better than me!"
+    calm: "Wonderful. You dance even better than I do."
+    witty: "Okay, you dance better than me. I'm fine. This is fine."
+  just_dance_finish:
+    default: "That was so much fun. Thanks for dancing with me!"
+    calm: "That was lovely. Thank you for dancing with me."
+    witty: "Great session. Same time next week?"
+  just_dance_no_dance:  # the active body has no dance it can really play
+    default: "Oh no, my dancing feet aren't working right now. Let's do something else!"
 
   # --- Arm rock-paper-scissors (docs/GAMES.md §3.4). {you} / {me} = rock | paper | scissors ---
   rps_rules:

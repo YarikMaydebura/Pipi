@@ -37,6 +37,7 @@ GREETING_LLM = [
     turn("Nice to meet you, Lena! What do you do for fun?", memory_updates={"name": "Lena"}),
     turn("Cool! How do you feel about reading?", memory_updates={"interests": ["Elden Ring"]}),
     turn("Got it.", memory_updates={"reading_feeling": "a bit tired"}),
+    turn("Let's get you started!"),  # the sentence that hands the greeting over to FOCUS
 ]
 HAPPY_SCRIPT: list[object] = ["witty", "I'm Lena", "I play Elden Ring", "a bit tired"]
 
@@ -174,7 +175,7 @@ async def test_word_help_during_focus(
         {"term": "photosynthesis", "answer": "It means making food from light."}
     ]
     assert s.ctl.state.memory.word_help[0].term == "photosynthesis"
-    focus_prompt = s.chat.calls[3][0]["content"]
+    focus_prompt = s.chat.calls[4][0]["content"]
     assert "Current phase: FOCUS" in focus_prompt and "help_term" in focus_prompt
 
 
@@ -481,3 +482,48 @@ async def test_every_m3_event_type_is_logged(
         "focus_precue",
     }
     assert expected <= types, expected - types
+
+
+# --- handing the greeting over to the reading (Dec 3 test) ------------------------------------
+
+
+async def test_the_greeting_hands_over_before_the_reading_starts(
+    dev_config: LoadedConfig, dialogue_content: DialogueContent, tmp_path: Path
+) -> None:
+    """A sentence settles the greeting before FOCUS's fixed "Okay, time to read!" line."""
+    s = happy(dev_config, dialogue_content, tmp_path)
+    await s.run()
+
+    said, lines = s.pipi_said(), s.pipi_lines()
+    bridge = said.index("Let's get you started!")
+    assert lines[bridge] == ""  # generated, not a fixed line
+    assert lines[bridge + 1] == "focus_start"  # the bridge comes right before "time to read"
+
+
+async def test_the_hand_over_may_not_ask_or_offer_to_skip_the_reading(
+    dev_config: LoadedConfig, dialogue_content: DialogueContent, tmp_path: Path
+) -> None:
+    """The two faults of the Dec 3 run are ruled out in the prompt and in greeting.txt."""
+    s = happy(dev_config, dialogue_content, tmp_path)
+    await s.run()
+
+    asked = " ".join(m["content"] for call in s.chat.calls for m in call)
+    assert "Do NOT ask a question" in asked
+    assert "Do NOT offer to skip, shorten, delay or swap the reading" in asked
+    # the greeting prompt itself must not let Pipi offer it earlier either
+    assert "Never offer to skip, shorten," in asked
+
+
+async def test_a_failed_hand_over_still_bridges_with_the_fixed_line(
+    dev_config: LoadedConfig, dialogue_content: DialogueContent, tmp_path: Path
+) -> None:
+    s = make_session(
+        dev_config,
+        dialogue_content,
+        tmp_path,
+        script=HAPPY_SCRIPT,
+        llm=[*GREETING_LLM[:3], RuntimeError("no network"), RuntimeError("again")],
+    )
+    await s.run()
+
+    assert "greeting_handover" in s.pipi_lines()

@@ -217,6 +217,7 @@ def test_setup_registers_only_the_built_games(dev_config: LoadedConfig) -> None:
         "staring",
         "rps_arms",
         "reverse_crocodile",
+        "just_dance",
     ]
     assert setup.registry.info("crocodile_human") is None  # renamed: reverse_crocodile
     check_session(setup, dev_config.app.session)

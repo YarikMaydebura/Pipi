@@ -15,7 +15,7 @@ llm_retries: 0            # extra attempts before the fallback (0 = fall back at
 # the real Alpha Mini cannot show eye colours or hand shapes) keep their code and tests and can
 # still be started from the WoZ panel; add them back here to offer them again.
 # reverse_crocodile is offered only when the webcam AND gpt-5-nano are there (else hidden).
-offered: [crocodile_robot, staring, reverse_crocodile]
+offered: [crocodile_robot, staring, reverse_crocodile, just_dance]
 
 # CHAT: the participant wants to play -> Pipi offers the real choice at once (no LLM chat reply).
 play_intent:
@@ -90,6 +90,20 @@ quick_draw:               # the quick-draw duel
 staring:
   robot_loses_after_s: [8, 15]
   min_fps_for_detect: 10
+
+# just_dance ("I dance, you copy me"): the robot plays one of its own dance routines, which
+# bring their own music on the real Alpha Mini, and the participant dances along. NOBODY IS
+# SCORED: no webcam, no vision model, no LLM call, so it cannot mis-judge a child and it runs
+# with --no-camera and without an API key. `dances` are motions.yaml names (group `dance`); a
+# dance the active body cannot play is skipped. On the real robot only dance_dab is confirmed
+# (Nov 27 lab): watch dance_disco and dance_chicken with robot_check --steps moves first.
+just_dance:
+  rounds_study: 1         # study and dev mode (one round fits the 5-minute break)
+  rounds_demo: 2
+  copy_s: 8               # the participant's turn when the robot does NOT dance along
+  dance_along: true       # replay the same dance while they copy: mirroring, not memory
+  count_in_s: 1           # pause between "Now you!" and the replay
+  dances: [dance_dab, dance_disco, dance_chicken]
 rps_arms:
   rounds: 3
   mode: camera            # camera | voice (camera mode is not built yet: it plays by voice)

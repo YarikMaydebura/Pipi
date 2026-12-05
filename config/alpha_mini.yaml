@@ -330,6 +330,39 @@ lab_moves:
   act_bodybuilder:  # candidate, re-test (same as act_superhero)
     - behavior: Stand/Waiting/ShowMuscles_3
     - rest: 800
+
+  six_seven:  # NOT YET WATCHED (authored Dec 3): the "6-7" gesture kids do -- both hands out
+    # front, palms up, weighing up and down in turn. Keyframes only (no built-in behavior does
+    # this), every joint inside `documented.joints`, elbows kept bent (never the 0.0 limit).
+    - frames:
+        - time: 400     # both arms out in front, elbows bent
+          data:
+            body.arms.left.upper.pitch: -1.4
+            body.arms.right.upper.pitch: -1.4
+            body.arms.left.lower.roll: -0.8
+            body.arms.right.lower.roll: -0.8
+        - time: 900     # left up, right down
+          data: {body.arms.left.upper.pitch: -1.8, body.arms.right.upper.pitch: -1.0}
+        - time: 1400    # swap
+          data: {body.arms.left.upper.pitch: -1.0, body.arms.right.upper.pitch: -1.8}
+        - time: 1900
+          data: {body.arms.left.upper.pitch: -1.8, body.arms.right.upper.pitch: -1.0}
+        - time: 2400
+          data: {body.arms.left.upper.pitch: -1.0, body.arms.right.upper.pitch: -1.8}
+    - rest: 800
+
+  # --- just_dance: the robot's own dance routines, which bring their own music -----------------
+  # These are the music source of the game (nothing copyrighted is shipped with the repo).
+  # Longer than the ~6 s Crocodile limit on purpose: here nothing repeats them on a timer.
+  dance_dab:  # measured Nov 27: dab (5.0 s). The only one CONFIRMED on Leiden Alpha-2.
+    - behavior: BlocklyDab
+    - rest: 800
+  dance_disco:  # watched Dec 3 on Leiden Alpha-2: plays ([AM] p.33 standard behavior)
+    - behavior: BlocklyDiscoDance
+    - rest: 800
+  dance_chicken:  # watched Dec 3 on Leiden Alpha-2: plays ([AM] p.33 standard behavior)
+    - behavior: BlocklyChickenDance
+    - rest: 800
   act_drinking:  # measured: drinking something (5.4 s)
     - behavior: action_017
     - rest: 800

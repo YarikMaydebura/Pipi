@@ -69,3 +69,11 @@ motions:
   rps_scissors:   {group: rps, fake_robot: rps_scissors, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
   stare_ready:    {group: staring, fake_robot: stare_ready, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab
   stare_lose:     {group: staring, fake_robot: stare_lose, desktop_pet: null, alpha_mini: sad}  # real robot: the watched 'sad' (Nov 27)
+  # --- Just Dance (the robot's built-in routines: they bring their own music) ------------------
+  # Real Alpha Mini only: the music IS the robot's built-in routine, and the fake robot has no
+  # dance clip of its own (a web clip must carry the canonical name, so act_dancer cannot stand
+  # in here). With --robot fake the game is simply not offered (capability `dance_motions`).
+  six_seven:      {group: dance, fake_robot: null, desktop_pet: null, alpha_mini: six_seven}  # real robot: NOT YET WATCHED (authored Dec 3)
+  dance_dab:      {group: dance, fake_robot: null, desktop_pet: null, alpha_mini: dance_dab}  # real robot: measured OK (Nov 27)
+  dance_disco:    {group: dance, fake_robot: null, desktop_pet: null, alpha_mini: dance_disco}  # real robot: watched OK (Dec 3)
+  dance_chicken:  {group: dance, fake_robot: null, desktop_pet: null, alpha_mini: dance_chicken}  # real robot: watched OK (Dec 3)

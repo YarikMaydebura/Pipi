@@ -37,6 +37,7 @@ from pipi_brain.vision.vision_model import VisionModel
 
 T = TypeVar("T")
 ACTING_GROUP = "crocodile"  # motions.yaml group of the act_* motions
+DANCE_GROUP = "dance"  # motions.yaml group of the dance_* motions (just_dance)
 
 
 def body_has_move(body: object | None, move: str) -> bool:
@@ -63,6 +64,8 @@ def capabilities(ctx: PhaseContext) -> frozenset[str]:
         found.add("motions")
     if ctx.games.motions.supports(body, ACTING_GROUP, has_move=has_move):
         found.add("acting_motions")  # the act_* motions of Crocodile (robot bodies only)
+    if ctx.games.motions.supports(body, DANCE_GROUP, has_move=has_move):
+        found.add("dance_motions")  # the dance_* motions of just_dance (robot bodies only)
     if ctx.input.mode == "voice":
         found.add("microphone")
         if ctx.bang_detector is not None:

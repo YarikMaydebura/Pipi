@@ -1,0 +1,19 @@
+# Rehearsal: the REAL study flow, but without sitting through four minutes of reading.
+#
+# NEVER run a participant with this file. study.yaml is the only config a participant session
+# may use: every participant must get exactly the same settings, and the reading task (the bee
+# article plus three comprehension questions) needs its full 4 minutes. This file exists so the
+# team can practise the experimenter's hands — Start session, Extend focus, the migration to
+# the robot, the games, End session — in about three minutes instead of twelve.
+#
+#   python -m pipi_brain.tools.start session --config ../config/rehearsal.yaml --participant TEST1
+#
+# Everything else is inherited from study.yaml: mode study (so it waits for Start session in the
+# WoZ panel), the real Alpha Mini, the panel on the LAN, the fixed flow, Crocodile first, and the
+# experimenter ending the session by hand.
+extends: study.yaml
+mode: study
+
+timers:
+  focus_s: 20             # reading: 20 s instead of 240 (study.yaml keeps the real 4 minutes)
+  focus_precue_s: 12      # the yawn pre-cue, kept at roughly the same fraction of the reading

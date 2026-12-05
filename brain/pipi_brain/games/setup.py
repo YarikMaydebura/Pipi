@@ -15,6 +15,7 @@ from pathlib import Path
 from pipi_brain.config import ConfigError, GamesFilesConfig, SessionConfig
 from pipi_brain.games.config import GamesConfig, load_games_config
 from pipi_brain.games.crocodile import CrocodileRobot
+from pipi_brain.games.just_dance import JustDance
 from pipi_brain.games.motions import MotionLibrary, load_motions
 from pipi_brain.games.quick_draw import QuickDraw
 from pipi_brain.games.registry import GameRegistry
@@ -57,6 +58,7 @@ def build_registry(config: GamesConfig, config_dir: Path = DEFAULT_CONFIG_DIR) -
     registry.register(Staring(config.staring))
     registry.register(RockPaperScissors(config.rps_arms))
     registry.register(ReverseCrocodile(config.reverse_crocodile, vision_prompt))
+    registry.register(JustDance(config.just_dance))
     return registry
 
 

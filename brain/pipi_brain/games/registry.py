@@ -69,6 +69,23 @@ KNOWN_GAMES: tuple[GameInfo, ...] = (
         menu_phrase="reverse Crocodile",  # "Okay, reverse Crocodile it is!"
         description="the participant acts something out in front of the webcam and Pipi guesses",
     ),
+    GameInfo(
+        "just_dance",
+        "just dance",
+        (
+            "just dance",
+            "dance",
+            "dancing",
+            "dance game",
+            "dance off",
+            "copy me",
+            "copy you",
+            "copy the dance",
+        ),
+        frozenset({"motions", "dance_motions"}),  # the robot needs a dance it can really play
+        menu_phrase="just dance",
+        description="Pipi dances to its own music and the participant copies the moves",
+    ),
 )
 
 STOP_WORDS: tuple[str, ...] = (
