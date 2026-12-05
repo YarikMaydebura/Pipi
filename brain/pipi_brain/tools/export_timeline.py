@@ -180,6 +180,12 @@ def _silence_reprompt(d: Data) -> str:
     return f"waited {_s(d.get('waited_s'))} s -> {_s(d.get('action'))}"
 
 
+def _timer_grace(d: Data) -> str:
+    return f"{_s(d.get('timer'))} time up mid-exchange: waited {_s(d.get('waited_s'))} s -> " + _s(
+        d.get("outcome")
+    )
+
+
 def _clarification(d: Data) -> str:
     return _s(d.get("reason")) or _key_values(d)
 
@@ -244,6 +250,7 @@ FORMATTERS: Mapping[str, Callable[[Data], str]] = {
     "woz_action": _woz_action,
     "alert": _alert,
     "silence_reprompt": _silence_reprompt,
+    "timer_grace": _timer_grace,
     "clarification": _clarification,
     "memory_reference": _memory_reference,
     "persona_choice": _persona_choice,

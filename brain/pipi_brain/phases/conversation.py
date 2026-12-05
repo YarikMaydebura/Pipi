@@ -71,6 +71,7 @@ async def listen(
     reprompted = False
     clarified = not clarify
     while True:
+        ctx.turn_open = False  # waiting again: no exchange in progress
         if eyes is not None:
             await ctx.bodies.set_eyes(eyes)
         got = await _wait_for_input(ctx, silence_s)
@@ -85,6 +86,7 @@ async def listen(
             return NoAnswer("silence")
         if isinstance(got, TypedLine) and not got.text and not allow_empty:
             continue  # just Enter in a typed session: nothing was said
+        ctx.turn_open = True  # closed by reply() once Pipi has answered (or by the next wait)
         start = time.perf_counter()
         if thinking:
             ctx.voice.thinking_soon()
@@ -104,6 +106,7 @@ async def listen(
             )
             return Heard(text, start, stt_ms)
         if clarified:
+            ctx.turn_open = False
             return NoAnswer("unclear")
         clarified = True
         await ctx.say_line("stt_retry", start=start, stt_ms=stt_ms, fallback=problem)
@@ -120,67 +123,70 @@ async def reply(
     gesture: str | None = None,
 ) -> DialogueTurn:
     """One LLM turn, spoken on the active body. ``user_text`` may also be an ``<event>``."""
-    if heard is None:
-        ctx.voice.thinking_soon()
-    state = ctx.state
-    instruction = ctx.content.phase_instruction(state.phase)
-    if extra_instruction:
-        instruction = f"{instruction}\n\n{extra_instruction}"
-    messages = build_messages(
-        persona=ctx.content.persona(state.persona),
-        body=ctx.prompt_body(),
-        phase=state.phase,
-        phase_instruction=instruction,
-        memory=state.memory,
-        history=state.history[:-1] if heard is not None else state.history,
-        history_turns=ctx.app.dialogue.history_turns,
-        user_text=user_text,
-    )
-    values = dict(fallback_values or {})
-    answer = asyncio.ensure_future(
-        ctx.dialogue.respond(messages, ctx.line(fallback_line, **values))
-    )
     try:
-        if heard is not None:
-            await _filler_while_waiting(ctx, answer, heard)
-        result = await answer
-    finally:
-        await cancel_and_wait([answer])  # a WoZ interrupt must not leave the LLM call running
-    for attempt, error in enumerate(result.errors, start=1):
-        ctx.log(
-            "llm_error",
-            {
-                "error": error,
-                "attempt": attempt,
-                "retry": attempt < result.attempts,
-                "fallback": result.fallback_used and attempt == len(result.errors),
-            },
+        if heard is None:
+            ctx.voice.thinking_soon()
+        state = ctx.state
+        instruction = ctx.content.phase_instruction(state.phase)
+        if extra_instruction:
+            instruction = f"{instruction}\n\n{extra_instruction}"
+        messages = build_messages(
+            persona=ctx.content.persona(state.persona),
+            body=ctx.prompt_body(),
+            phase=state.phase,
+            phase_instruction=instruction,
+            memory=state.memory,
+            history=state.history[:-1] if heard is not None else state.history,
+            history_turns=ctx.app.dialogue.history_turns,
+            user_text=user_text,
         )
-    turn = result.turn
-    state.last_reply_fallback = result.fallback_used
-    ctx.remember(turn.memory_updates)
-    if turn.needs_clarification:
-        ctx.log("clarification", {"reason": "unclear"})
-    meta = SayMeta(
-        line_id=fallback_line if result.fallback_used else None,
-        expression=turn.expression,
-        gesture=gesture or turn.gesture,
-        fallback="llm_fallback" if result.fallback_used else None,
-        start=heard.start if heard is not None else None,
-        stt_ms=heard.stt_ms if heard is not None else None,
-        llm_ms=result.llm_ms,
-        llm_attempts=result.attempts,
-    )
-    # A fallback line filled with session details (a game moment) is not worth caching.
-    # Only a live LLM answer is spoken sentence by sentence; fixed lines stay one `speak`.
-    await ctx.voice.say(
-        turn.say,
-        meta,
-        cacheable=result.fallback_used and not values,
-        split=not result.fallback_used,
-        interruptible=True,  # barge-in: only in the phases audio.barge_in allows
-    )
-    return turn
+        values = dict(fallback_values or {})
+        answer = asyncio.ensure_future(
+            ctx.dialogue.respond(messages, ctx.line(fallback_line, **values))
+        )
+        try:
+            if heard is not None:
+                await _filler_while_waiting(ctx, answer, heard)
+            result = await answer
+        finally:
+            await cancel_and_wait([answer])  # a WoZ interrupt must not leave the LLM call running
+        for attempt, error in enumerate(result.errors, start=1):
+            ctx.log(
+                "llm_error",
+                {
+                    "error": error,
+                    "attempt": attempt,
+                    "retry": attempt < result.attempts,
+                    "fallback": result.fallback_used and attempt == len(result.errors),
+                },
+            )
+        turn = result.turn
+        state.last_reply_fallback = result.fallback_used
+        ctx.remember(turn.memory_updates)
+        if turn.needs_clarification:
+            ctx.log("clarification", {"reason": "unclear"})
+        meta = SayMeta(
+            line_id=fallback_line if result.fallback_used else None,
+            expression=turn.expression,
+            gesture=gesture or turn.gesture,
+            fallback="llm_fallback" if result.fallback_used else None,
+            start=heard.start if heard is not None else None,
+            stt_ms=heard.stt_ms if heard is not None else None,
+            llm_ms=result.llm_ms,
+            llm_attempts=result.attempts,
+        )
+        # A fallback line filled with session details (a game moment) is not worth caching.
+        # Only a live LLM answer is spoken sentence by sentence; fixed lines stay one `speak`.
+        await ctx.voice.say(
+            turn.say,
+            meta,
+            cacheable=result.fallback_used and not values,
+            split=not result.fallback_used,
+            interruptible=True,  # barge-in: only in the phases audio.barge_in allows
+        )
+        return turn
+    finally:
+        ctx.turn_open = False  # the exchange is over (answered, cut or failed)
 
 
 # --- helpers -------------------------------------------------------------------------------

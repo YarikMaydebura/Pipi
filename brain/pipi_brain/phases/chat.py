@@ -1,4 +1,5 @@
-"""CHAT: short talk about the participant's interest (max N exchanges or ``chat_max_s``).
+"""CHAT: short talk about the participant's interest (max N exchanges or ``chat_max_s``; an
+exchange in progress when the time is up is finished first, ``session.turn_grace_s``).
 
 The robot opens with something it remembers (an identity cue, logged as
 ``memory_reference``), reacts with a gesture each turn, then: "Okay, I have a challenge for
@@ -33,7 +34,8 @@ class _WantsToPlay:
 
 async def run(ctx: PhaseContext) -> Next:
     timer = ctx.countdown("chat", ctx.session.chat_max_s)
-    outcome = await ctx.until(timer, lambda: _chat(ctx))
+    # Time up mid-exchange: the participant is heard out and answered first (turn_grace_s).
+    outcome = await ctx.until(timer, lambda: _chat(ctx), grace_s=ctx.session.turn_grace_s)
     if isinstance(outcome, _WantsToPlay):  # outside the chat timer: the choice takes its time
         return await choose_from_chat(ctx, outcome.wish, outcome.heard)
     await ctx.say_line("chat_transition", gesture="excited", expression="determined")

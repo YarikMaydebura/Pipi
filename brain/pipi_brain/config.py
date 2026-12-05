@@ -271,6 +271,9 @@ class SessionConfig(_Section):
     greeting_max_s: float = Field(gt=0)
     chat_max_exchanges: int = Field(ge=1, le=10)  # CHAT: participant answers, then the game
     chat_max_s: float = Field(gt=0)
+    # GREETING/CHAT time limit hit while the participant is talking or Pipi is answering them:
+    # finish that exchange first, for at most this long (0 = cut at once, the old behaviour)
+    turn_grace_s: float = Field(ge=0, le=60)
     game_menu_s: float = Field(gt=0)  # no clear choice within this -> default_game
     default_game: str = Field(min_length=1)  # id from games/registry.py
     # GAME_CROCODILE plays this game first (study: always crocodile_robot); null = straight to

@@ -42,6 +42,7 @@ from pipi_brain.vision.vision_model import VisionModel
 T = TypeVar("T")
 
 PERSONAL_FIELDS = frozenset({"name"})  # lines filled with these are never disk-cached
+TURN_POLL_S = 0.1  # how often a phase whose time is up checks if the participant's turn ended
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,9 @@ class PhaseContext:
     blink_detector: BlinkDetector | None = None  # staring contest (webcam); None = pretend
     snapshot_camera: SnapshotCamera | None = None  # reverse_crocodile; None = not offered
     vision_model: VisionModel | None = None  # reverse_crocodile (gpt-5-nano); None = not offered
+    # True from the moment the participant's input arrives until Pipi's answer to it is spoken
+    # (conversation.listen / reply); a phase time limit lets that exchange finish (until()).
+    turn_open: bool = False
 
     @property
     def registry(self) -> GameRegistry:
@@ -168,13 +172,44 @@ class PhaseContext:
             self.push_state()
         return timer
 
+    async def _finish_turn(self, timer_name: str, grace_s: float, work: asyncio.Task[Any]) -> None:
+        """Wait (at most ``grace_s``) until the participant's current exchange is over."""
+        if not self.turn_busy:
+            return
+        grace = Countdown(f"{timer_name}_grace", grace_s, self.pause, self.clock)
+        while self.turn_busy and not grace.expired and not work.done():
+            await self.clock.sleep(TURN_POLL_S)
+        cut = self.turn_busy and not work.done()
+        self.log(
+            "timer_grace",
+            {
+                "timer": timer_name,
+                "waited_s": round(grace.total_s - grace.remaining_s, 1),
+                "outcome": "grace_over" if cut else "turn_finished",
+            },
+        )
+        if cut:
+            self.turn_open = False
+
     async def wait(self, seconds: float) -> None:
         """Pausable wait."""
         await Countdown("wait", seconds, self.pause, self.clock).wait_expired()
 
-    async def until(self, timer: Countdown, work: Callable[[], Awaitable[T]]) -> T | None:
+    @property
+    def turn_busy(self) -> bool:
+        """The participant is talking, or Pipi is still answering what they said."""
+        return self.input.hearing or self.turn_open
+
+    async def until(
+        self, timer: Countdown, work: Callable[[], Awaitable[T]], *, grace_s: float = 0.0
+    ) -> T | None:
         """Run ``work`` until it finishes or ``timer`` expires (then it is stopped at the next
-        safe point, never mid-sentence). Returns the result, or None if the timer won."""
+        safe point, never mid-sentence). Returns the result, or None if the timer won.
+
+        ``grace_s`` > 0 (GREETING, CHAT): if the time is up while the participant is talking
+        or Pipi is answering them, that exchange is finished first (at most ``grace_s``), so
+        Pipi never drops what the participant just said (logged as ``timer_grace``)."""
+        self.turn_open = False
         work_task: asyncio.Task[T] = asyncio.ensure_future(work())
         timer_task = asyncio.ensure_future(timer.wait_expired())
         try:
@@ -183,6 +218,10 @@ class PhaseContext:
             )
             if work_task in done:
                 return work_task.result()
+            if grace_s > 0:
+                await self._finish_turn(timer.name, grace_s, work_task)
+                if work_task.done():
+                    return work_task.result()
             await self.safe.interrupt(work_task)
             if work_task.done() and not work_task.cancelled():
                 return work_task.result()  # finished right before the interrupt landed

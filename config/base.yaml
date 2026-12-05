@@ -130,7 +130,9 @@ session:                  # full session flow (docs/INTERACTION_FLOW.md); second
   greeting_max_s: 90
   chat_max_exchanges: 3   # CHAT: max participant answers, then Crocodile ("let's play!" in
                           # CHAT -> the game choice at once: games.yaml play_intent)
-  chat_max_s: 45
+  chat_max_s: 75          # 3 exchanges at ~2.5 s per reply + Pipi's answers (45 cut people off, Dec 5)
+  turn_grace_s: 20        # GREETING/CHAT time up while the participant talks or Pipi answers them:
+                          # finish that exchange first (at most this long), then move on
   game_menu_s: 15         # no clear game choice within this -> default_game
   default_game: staring   # must be in games.yaml `offered` (checked at startup)
   first_game: crocodile_robot  # GAME_CROCODILE plays this first; null = straight to the menu

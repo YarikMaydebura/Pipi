@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import heapq
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 import numpy as np
@@ -412,6 +412,8 @@ class FakeUserInput:
         item = self.script.pop(0) if self.script else None
         if item is None:
             await asyncio.Event().wait()  # silent until cancelled
+        if isinstance(item, Talking):
+            item = await self._talk(item)
         if isinstance(item, tuple):
             text, delay_s = item
             if self.clock is not None:
@@ -426,6 +428,32 @@ class FakeUserInput:
         if isinstance(item, str):
             return TypedLine(item)
         return item
+
+    async def _talk(self, talking: Talking) -> object:
+        assert self.clock is not None, "Talking needs the virtual clock"
+        started = self.clock.now()
+        try:
+            await self.clock.sleep(talking.after_s)
+        except asyncio.CancelledError:
+            left = talking.after_s - (self.clock.now() - started)
+            self.script.insert(0, replace(talking, after_s=max(0.0, left)))  # not started yet
+            raise
+        self.hearing = True
+        try:
+            await self.clock.sleep(talking.lasts_s)
+        finally:
+            self.hearing = False  # like the real input: cut mid-sentence = the words are lost
+        return talking.item
+
+
+@dataclass(frozen=True)
+class Talking:
+    """A ``FakeUserInput`` script item: silent for ``after_s``, then speaking for ``lasts_s``
+    (``hearing`` is True meanwhile), then ``item`` arrives. Cut while speaking = lost."""
+
+    item: object
+    after_s: float
+    lasts_s: float
 
 
 @dataclass

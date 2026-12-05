@@ -1,8 +1,9 @@
 """GREETING: name -> free-time interest -> feeling about reading, stored in memory.
 
 Scripted structure, LLM wording (prompts/greeting.txt). Ends when memory has all three, after
-``session.greeting_max_turns`` answers, after ``session.greeting_max_s``, or when the
-participant stays silent (one re-prompt first) -> FOCUS.
+``session.greeting_max_turns`` answers, after ``session.greeting_max_s`` (an exchange in
+progress is finished first, ``session.turn_grace_s``), or when the participant stays silent
+(one re-prompt first) -> FOCUS.
 """
 
 from __future__ import annotations
@@ -19,7 +20,8 @@ FALLBACK_STEPS = ("greeting_fallback_hobby", "greeting_fallback_feeling", "greet
 async def run(ctx: PhaseContext) -> Next:
     await ctx.say_line("greeting_ask_name", expression="happy")
     timer = ctx.countdown("greeting", ctx.session.greeting_max_s)
-    finished = await ctx.until(timer, lambda: _talk(ctx))
+    # Time up mid-exchange: the participant is heard out and answered first (turn_grace_s).
+    finished = await ctx.until(timer, lambda: _talk(ctx), grace_s=ctx.session.turn_grace_s)
     return Next("FOCUS", "auto" if finished else "timer")
 
 
