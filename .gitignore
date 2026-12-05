@@ -1,5 +1,7 @@
 # --- Project rule: no Markdown or Claude files in the repo ---
 *.md
+# the one exception: the public README on GitHub (Dec 5)
+!/README.md
 CLAUDE.md
 docs/
 .claude/
