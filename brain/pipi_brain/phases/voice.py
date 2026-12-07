@@ -438,6 +438,7 @@ class Voice:
                 self._mark_sent()
                 result = await body.speak(text, audio, meta.expression)
             if result.delivered:
+                self._log_speech_timing(body.name, text, result.duration_ms, result.elapsed_ms)
                 return
             error = result.error
         else:
@@ -454,6 +455,22 @@ class Voice:
         )
         if audio is not None:
             await self._play(audio, again=tried)
+
+    def _log_speech_timing(
+        self, body: str, text: str, duration_ms: int | None, elapsed_ms: int
+    ) -> None:
+        """How long one spoken line took on a body (pace analysis, ``tools.perf_report``).
+        Only the length of the text is logged, never the text itself (that is in ``turn``)."""
+        self._events.log(
+            "speech_timing",
+            {
+                "body": body,
+                "chars": len(text),
+                "duration_ms": duration_ms,
+                "elapsed_ms": elapsed_ms,
+            },
+            body=body,
+        )
 
     async def _play(self, audio: SpeechAudio, *, again: bool = False) -> None:
         timeout_s = audio.duration_s + self._settings.playback_margin_s

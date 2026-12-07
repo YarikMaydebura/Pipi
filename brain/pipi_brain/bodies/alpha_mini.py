@@ -280,7 +280,10 @@ class AlphaMiniBody:
                 )
             if (left_s := step.duration_s - (self._clock() - step_start)) > 0:
                 await self._sleep(left_s)
-        return BodyResult(ok=True, elapsed_ms=self._ms(start))
+        elapsed = self._ms(start)
+        # pace analysis (tools.perf_report): how long each move really took on the robot
+        self._log("motion_timing", {"body": self.name, "motion": name, "elapsed_ms": elapsed})
+        return BodyResult(ok=True, elapsed_ms=elapsed)
 
     async def _call(
         self, uri: str, *, timeout_s: float | None = None, **kwargs: Any

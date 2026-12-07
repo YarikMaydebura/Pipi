@@ -270,6 +270,18 @@ async def test_a_failing_step_stops_the_move() -> None:
     result = await body.activate("wake_up")
     assert not result.ok and "step 1" in (result.error or "")
     assert "body_error" in log.types()
+    assert "motion_timing" not in log.types()  # only finished moves are timed
+
+
+async def test_every_finished_move_logs_how_long_it_took() -> None:
+    body, log = make_body(FakeRidk())
+    assert (await body.play_motion("celebrate")).ok
+    await settle(body)
+    timing = [data for event, data in log.events if event == "motion_timing"]
+    assert timing == [
+        {"body": "alpha_mini", "motion": "celebrate", "elapsed_ms": timing[0]["elapsed_ms"]}
+    ]
+    assert isinstance(timing[0]["elapsed_ms"], int)
 
 
 async def test_eyes_and_captions_are_accepted_and_logged_once() -> None:

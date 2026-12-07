@@ -234,6 +234,19 @@ async def test_break_max_forces_a_polite_goodbye(
     assert "GAME_CROCODILE" not in s.phases()
 
 
+async def test_every_spoken_line_logs_its_timing_but_never_its_text(
+    dev_config: LoadedConfig, dialogue_content: DialogueContent, tmp_path: Path
+) -> None:
+    s = happy(dev_config, dialogue_content, tmp_path)
+    await s.run()
+    timings = s.data("speech_timing")
+    assert timings, "no speech_timing events"
+    assert {d["body"] for d in timings} == {"desktop_pet", "fake_robot"}
+    for d in timings:
+        assert set(d) == {"body", "chars", "duration_ms", "elapsed_ms"}  # no text field
+        assert d["chars"] > 0 and isinstance(d["elapsed_ms"], int)
+
+
 async def test_silence_gets_one_reprompt_then_the_default(
     dev_config: LoadedConfig, dialogue_content: DialogueContent, tmp_path: Path
 ) -> None:
