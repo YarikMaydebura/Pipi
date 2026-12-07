@@ -45,7 +45,7 @@ motions:
   # Real-robot-only words (the fake robot has no clip for them: never picked there).
   act_kungfu:     {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_kungfu}
   # Measured built-ins (alpha_mini.yaml lab_moves, Nov 27): playable once use_lab_moves is on.
-  act_flamingo:   {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_flamingo}
+  act_flamingo:   {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: null}  # OFF Dec 7: the robot fell during a move in a pilot session; the one-leg hold (024_1) is the likely cause. The lab move stays in alpha_mini.yaml for a supervised re-test
   act_kiss:       {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: act_kiss}
   act_dab:        {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: null}  # not on the team's word list (Dec 2)
   act_bodybuilder: {group: crocodile, fake_robot: null, desktop_pet: null, alpha_mini: null}  # real robot: rejected/unwatched in the Nov 27 lab

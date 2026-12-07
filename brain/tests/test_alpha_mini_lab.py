@@ -138,12 +138,13 @@ REST = {
 }
 # Longer than the 6 s Crocodile repeat: the bird pose on one leg + back (the body lets a
 # running move finish instead of restarting it).
-# The words the real robot acts: the team's list (Dec 2), all watched in the Nov 27 lab.
+# The words the real robot acts: the team's list (Dec 2), all watched in the Nov 27 lab,
+# minus flamingo (Dec 7: the robot fell during a pilot session; the one-leg hold is the likely
+# cause, so it is off until a supervised re-test).
 WATCHED_WORDS = {
     "act_kungfu",
     "act_dancer",
     "act_kiss",
-    "act_flamingo",
     "act_drinking",
     "act_angry",
     "act_runner",
@@ -152,6 +153,8 @@ WATCHED_WORDS = {
 }
 # Watched and fine, but not on the team's list (Dec 2): never picked on the real robot.
 DROPPED_WORDS = {"act_boxer", "act_robot", "act_dab"}
+# Turned off for safety: the robot fell (Dec 7). Its lab move stays for a supervised re-test.
+UNSAFE_WORDS = {"act_flamingo"}
 KUNGFU_MAX_S = 3.8  # shortened Dec 2 (was 4.9 s with the rest glide)
 RPS = ("shake", "rock", "paper", "scissors")
 # a bit over 6 s: the body lets a running move finish instead of restarting it
@@ -235,7 +238,7 @@ def test_the_session_plays_the_moves_watched_in_the_nov_27_lab() -> None:
     assert on == WATCHED_WORDS
     # rejected or never watched: never picked on the real robot
     off = {"act_swimmer", "act_drummer", "act_sleeping", "act_superhero", "act_bodybuilder"}
-    off |= DROPPED_WORDS
+    off |= DROPPED_WORDS | UNSAFE_WORDS
     assert all(motions.resolve(name, "alpha_mini") is None for name in off)
     assert all(motions.resolve(f"rps_{n}", "alpha_mini") is None for n in RPS)
 
@@ -293,7 +296,9 @@ def test_there_is_a_lab_move_for_every_robot_motion_and_word() -> None:
     assert acted <= names and "act_kungfu" in acted
     game_poses = {"stare_ready", "stare_lose", "rps_shake", "rps_rock", "rps_paper"}  # lab only
     assert game_poses | {"rps_scissors", "duel_ready", "duel_draw", "duel_hit", "duel_win"} <= names
-    assert {"act_flamingo", "act_kiss", "act_laughing"} <= acted
+    assert {"act_kiss", "act_laughing"} <= acted
+    assert "act_flamingo" not in acted  # off since the fall (Dec 7); the lab move is kept
+    assert "act_flamingo" in names
     # push-ups (16.5 s) and the moonwalk (walking) have no move: the word stays off
     assert {"act_pushups", "act_moonwalk"}.isdisjoint(names)
 
