@@ -1,7 +1,7 @@
 """Reverse Crocodile ("you act, I guess"): Pipi guesses from webcam snapshots.
 
 Played on the real session game context with a fake webcam (``FakeSnapshotCamera``), a fake
-gpt-5-nano with image input (``FakeVisionModel``), typed answers and virtual time. With the
+gpt-6-luna with image input (``FakeVisionModel``), typed answers and virtual time. With the
 test config Pipi takes a snapshot at 2 s, 5 s, 8 s ... after "go".
 """
 
@@ -116,7 +116,7 @@ def test_rejected_guesses_match_with_or_without_article_and_plural() -> None:
     assert guess_key("A Cat") == guess_key("cats") == "cat"
     assert is_rejected("the swimming", ["swimming"])
     assert not is_rejected("boxing", ["swimming", "a cat"])
-    assert is_rejected("robot dancing", ["dancing"])  # seen with the real gpt-5-nano
+    assert is_rejected("robot dancing", ["dancing"])  # seen with the real gpt-6-luna
     assert is_rejected("a big cat", ["a cat"])
     assert not is_rejected("catwalk", ["a cat"])
 

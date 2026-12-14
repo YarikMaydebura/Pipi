@@ -65,7 +65,7 @@ KNOWN_GAMES: tuple[GameInfo, ...] = (
             "reverse charades",
             "you act i guess",
         ),
-        frozenset({"snapshot_camera", "vision_llm"}),  # webcam snapshots + gpt-5-nano vision
+        frozenset({"snapshot_camera", "vision_llm"}),  # webcam snapshots + gpt-6-luna vision
         menu_phrase="reverse Crocodile",  # "Okay, reverse Crocodile it is!"
         description="the participant acts something out in front of the webcam and Pipi guesses",
     ),

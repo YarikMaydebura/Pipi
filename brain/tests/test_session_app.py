@@ -336,7 +336,7 @@ async def test_broken_games_file_stops_the_session_before_it_starts(
     assert not host.started and not loaded.app.logging.dir.exists()  # nothing was started
 
 
-# --- Reverse Crocodile: webcam snapshots + gpt-5-nano vision ----------------------------------
+# --- Reverse Crocodile: webcam snapshots + gpt-6-luna vision ----------------------------------
 
 
 def _start_data(loaded: LoadedConfig) -> dict[str, Any]:
@@ -352,7 +352,7 @@ async def test_snapshot_vision_is_built_reported_and_used_for_the_cues(
 
     def vision(loaded_: LoadedConfig, games: GamesConfig) -> session_app.SnapshotVision:
         made.append(games.reverse_crocodile.image_long_side_px)
-        return FakeSnapshotCamera(), FakeVisionModel(), "webcam snapshots + gpt-5-nano"
+        return FakeSnapshotCamera(), FakeVisionModel(), "webcam snapshots + gpt-6-luna"
 
     await run_session(
         loaded,
@@ -415,4 +415,4 @@ def test_build_snapshot_vision_needs_opencv_and_the_key(
 
     camera, model, status = session_app.build_snapshot_vision(dev_config, games)
     assert camera is not None and model is not None  # nothing opened or called yet
-    assert "gpt-5-nano" in status and FAKE_API_KEY not in status
+    assert "gpt-6-luna" in status and FAKE_API_KEY not in status

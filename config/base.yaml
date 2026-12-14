@@ -36,7 +36,7 @@ timers:
   silence_reprompt_s: 12  # one gentle re-prompt after this much silence
 
 models:                   # course rule: only these three models are allowed (enforced in code)
-  dialogue: gpt-5-nano
+  dialogue: gpt-6-luna
   stt: gpt-4o-mini-transcribe
   tts: gpt-4o-mini-tts
   tts_voice: sage         # gpt-4o-mini-tts voice (picked by ear, Nov 29)
@@ -56,7 +56,7 @@ dialogue:
   personas_file: personas.yaml
   lines_file: lines.yaml  # fixed lines (fallbacks, re-prompts) with persona variants
   prompts_dir: prompts    # <phase>.txt instructions for the LLM, e.g. prompts/greeting.txt
-  reasoning_effort: minimal  # gpt-5-nano: minimal | low | medium | high (minimal = fastest)
+  reasoning_effort: low     # gpt-6-luna: none | low | medium | high | xhigh (measured Dec 13: low ~0.8 s, none ~1.1 s; it rejects minimal)
   max_output_tokens: 800  # includes reasoning tokens; too low -> empty answer -> fallback line
   history_turns: 6        # recent turns sent to the LLM as context
   llm_retries: 1          # invalid JSON / error -> 1 retry -> scripted fallback line

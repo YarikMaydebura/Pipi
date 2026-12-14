@@ -85,7 +85,7 @@ class SessionAppOptions:
     persona_id: str | None = None  # set = fixed persona, no PERSONA_PICK question
     typed_input: bool = False
     camera: bool = True  # False (--no-camera): no webcam at all; the staring contest pretends
-    vision_llm: bool = True  # False (offline session): no gpt-5-nano vision -> no reverse_crocodile
+    vision_llm: bool = True  # False (offline session): no gpt-6-luna vision -> no reverse_crocodile
     robot: Literal["fake", "real"] | None = None  # --robot: overrides robot.body of the config
     auto_start: bool | None = None  # None = start by itself when there is no WoZ panel
 
@@ -171,7 +171,7 @@ def opencv_installed() -> bool:
 
 
 def build_snapshot_vision(loaded: LoadedConfig, games: GamesConfig) -> SnapshotVision:
-    """Webcam snapshots + gpt-5-nano vision for reverse_crocodile, or (None, None, why).
+    """Webcam snapshots + gpt-6-luna vision for reverse_crocodile, or (None, None, why).
 
     Nothing is opened or called here: the camera opens only during that game.
     """
@@ -189,7 +189,7 @@ def build_snapshot_vision(loaded: LoadedConfig, games: GamesConfig) -> SnapshotV
     )
     model = OpenAIVisionModel(
         create_openai_client(api_key),
-        model=loaded.app.models.dialogue,  # gpt-5-nano: the only model allowed for vision
+        model=loaded.app.models.dialogue,  # gpt-6-luna: the only model allowed for vision
         reasoning_effort=settings.reasoning_effort,
         max_output_tokens=settings.max_output_tokens,
         detail=settings.image_detail,
@@ -284,7 +284,7 @@ async def run_session(
         blink_detector, health["blink_detector"] = blink_factory(game_setup.config)
     else:
         blink_detector, health["blink_detector"] = None, "off (--no-camera): staring pretends"
-    # Reverse Crocodile: webcam snapshots sent to gpt-5-nano (only during that game).
+    # Reverse Crocodile: webcam snapshots sent to gpt-6-luna (only during that game).
     snapshot_camera: SnapshotCamera | None = None
     vision_model: VisionModel | None = None
     if not options.camera:

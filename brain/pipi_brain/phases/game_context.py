@@ -75,7 +75,7 @@ def capabilities(ctx: PhaseContext) -> frozenset[str]:
     if ctx.snapshot_camera is not None:
         found.add("snapshot_camera")  # reverse_crocodile: webcam snapshots
     if ctx.vision_model is not None:
-        found.add("vision_llm")  # reverse_crocodile: gpt-5-nano with image input
+        found.add("vision_llm")  # reverse_crocodile: gpt-6-luna with image input
     return frozenset(found)
 
 

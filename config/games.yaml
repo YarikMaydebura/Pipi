@@ -14,7 +14,7 @@ llm_retries: 0            # extra attempts before the fallback (0 = fall back at
 # (games/setup.py, checked at startup). Built games that are not listed (quick_draw, rps_arms:
 # the real Alpha Mini cannot show eye colours or hand shapes) keep their code and tests and can
 # still be started from the WoZ panel; add them back here to offer them again.
-# reverse_crocodile is offered only when the webcam AND gpt-5-nano are there (else hidden).
+# reverse_crocodile is offered only when the webcam AND gpt-6-luna are there (else hidden).
 offered: [crocodile_robot, staring, reverse_crocodile, just_dance]
 
 # CHAT: the participant wants to play -> Pipi offers the real choice at once (no LLM chat reply).
@@ -114,7 +114,7 @@ rps_arms:
     scissors: [scissors, scissor, cut]
 
 # reverse_crocodile ("you act, I guess"): the participant acts something out, Pipi watches
-# through the laptop webcam and guesses with gpt-5-nano (image input). Needs the webcam
+# through the laptop webcam and guesses with gpt-6-luna (image input). Needs the webcam
 # (not with --no-camera / without the vision extra) AND the OpenAI key (not offline).
 # Privacy: one downscaled JPEG per snapshot, in memory only; it is sent to OpenAI during this
 # game only and never written to disk or to the log (docs/LOGGING_AND_STUDY.md).
@@ -127,13 +127,13 @@ reverse_crocodile:
   max_guesses: 3          # spoken guesses per round, then "You got me! What was it?"
   max_round_s: 45         # same after this long
   answer_s: 6             # waiting for "yes" / "no" (and for the answer to "what was it?")
-  vision_timeout_s: 8     # one snapshot + one gpt-5-nano call; then it counts as a failure
+  vision_timeout_s: 8     # one snapshot + one gpt-6-luna call; then it counts as a failure
   max_failures: 2         # failed calls in a row -> a short line, game_fallback, the game ends
   image_long_side_px: 512 # downscaled before sending (in memory only)
   jpeg_quality: 70
   image_detail: low       # OpenAI image detail: low = fastest and cheapest
-  reasoning_effort: minimal
-  max_output_tokens: 400  # includes gpt-5-nano's hidden reasoning tokens
+  reasoning_effort: low     # gpt-6-luna has no 'minimal' (Dec 13)
+  max_output_tokens: 400  # includes gpt-6-luna's hidden reasoning tokens
   prompt_file: prompts/reverse_crocodile.txt  # relative to this file's folder
   # quoted: YAML would read a bare yes / no / true as a boolean
   yes_words: ["yes", "yeah", "yep", "yup", "correct", "right", "exactly", "true", "got it",

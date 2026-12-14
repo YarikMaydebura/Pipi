@@ -4,7 +4,7 @@ One round, in plain words:
 1. "Think of something and act it out, no talking!" (rules, once per game), then
    "Three, two, one... go!".
 2. Watching: after ``first_snapshot_s`` and then every ``snapshot_every_s``, ONE webcam frame
-   is downscaled to a small JPEG (in memory only) and sent to gpt-5-nano together with the
+   is downscaled to a small JPEG (in memory only) and sent to gpt-6-luna together with the
    earlier guesses and the guesses the participant already rejected. The model answers
    ``{"guess", "confidence"}``. A slow call simply delays the next snapshot.
 3. Pipi says a guess when one is at least ``confidence_threshold`` sure, or the best guess so
@@ -107,7 +107,7 @@ def _without_article(text: str) -> str:
 
 def is_rejected(guess: str, rejected: Sequence[str]) -> bool:
     """Same as a rejected guess, or a rejected guess plus words ("robot dancing" after
-    "dancing" was rejected: measured with gpt-5-nano, Nov 29)."""
+    "dancing" was rejected: measured with gpt-6-luna, Nov 29)."""
     key = guess_key(guess)
     return any(
         key == guess_key(old) or contains_phrase(guess, _without_article(old))

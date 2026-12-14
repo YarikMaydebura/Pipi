@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from pipi_brain.config import ConfigError, read_yaml
+from pipi_brain.config import ConfigError, ReasoningEffort, read_yaml
 
 Range = tuple[float, float]
 Name = Annotated[str, Field(pattern=r"^[a-z0-9_]{1,64}$")]
@@ -128,12 +128,12 @@ class ReverseCrocodileConfig(_Strict):
     max_guesses: int = Field(ge=1, le=10)  # spoken guesses per round
     max_round_s: float = Field(gt=0, le=600)  # then "You got me! What was it?"
     answer_s: float = Field(gt=0, le=60)  # waiting for yes / no (and for "what was it?")
-    vision_timeout_s: float = Field(gt=0, le=60)  # one snapshot + one gpt-5-nano call
+    vision_timeout_s: float = Field(gt=0, le=60)  # one snapshot + one gpt-6-luna call
     max_failures: int = Field(ge=1, le=10)  # failed vision calls in a row -> the game ends
     image_long_side_px: int = Field(ge=64, le=2048)  # downscaled in memory, never stored
     jpeg_quality: int = Field(ge=10, le=95)
     image_detail: Literal["low", "high", "auto"]  # OpenAI image detail: low = fast + cheap
-    reasoning_effort: Literal["minimal", "low", "medium", "high"]
+    reasoning_effort: ReasoningEffort
     max_output_tokens: int = Field(ge=64, le=8000)  # includes the model's reasoning tokens
     prompt_file: str = Field(min_length=1)  # relative to the folder of games.yaml
     yes_words: tuple[str, ...] = Field(min_length=1)

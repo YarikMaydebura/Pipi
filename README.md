@@ -99,7 +99,7 @@ it hard to break:
 - About 1,000 Python tests plus the TypeScript suites run on Windows and macOS in CI. Every
   piece of hardware (microphone, camera, robot, speaker) has a fake version for the tests.
 
-The language model is `gpt-5-nano`, with `gpt-4o-mini-transcribe` for speech-to-text and
+The language model is `gpt-6-luna`, with `gpt-4o-mini-transcribe` for speech-to-text and
 `gpt-4o-mini-tts` for the voice. Those are the models the course allows, and the names
 live in `config/base.yaml`, not in the code.
 

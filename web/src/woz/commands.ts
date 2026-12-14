@@ -9,7 +9,7 @@ export type ArgValue = string | number | boolean;
 
 /**
  * The games Pipi offers (config/games.yaml `offered`, in that order); listed first in the
- * start_game control. reverse_crocodile needs the webcam + gpt-5-nano: without them the brain
+ * start_game control. reverse_crocodile needs the webcam + gpt-6-luna: without them the brain
  * refuses it.
  */
 export const AVAILABLE_GAMES = ['crocodile_robot', 'staring', 'reverse_crocodile'] as const;

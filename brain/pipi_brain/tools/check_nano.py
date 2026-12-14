@@ -1,4 +1,4 @@
-"""Measure gpt-5-nano: does it accept images, and how fast is each reasoning effort?
+"""Measure gpt-6-luna: does it accept images, and how fast is each reasoning effort?
 
 Run by hand only (it uses the real API key and costs a few cents):
 
@@ -32,7 +32,7 @@ from pipi_brain.memory import Memory
 from pipi_brain.openai_client import create_openai_client
 from pipi_brain.resilience import describe_error
 
-EFFORTS: tuple[ReasoningEffort, ...] = ("minimal", "low")
+EFFORTS: tuple[ReasoningEffort, ...] = ("none", "low")
 CALL_TIMEOUT_S = 30.0
 
 
@@ -103,7 +103,7 @@ async def _check_image(client: Any, loaded: LoadedConfig) -> str:
         response = await asyncio.wait_for(
             client.chat.completions.create(
                 model=loaded.app.models.dialogue,
-                reasoning_effort="minimal",
+                reasoning_effort="low",
                 max_completion_tokens=200,
                 messages=[
                     {

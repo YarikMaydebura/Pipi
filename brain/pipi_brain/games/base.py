@@ -108,7 +108,7 @@ class GameContext(Protocol):
     def snapshot_camera(self) -> SnapshotCamera | None: ...  # reverse_crocodile (webcam JPEGs)
 
     @property
-    def vision_model(self) -> VisionModel | None: ...  # reverse_crocodile (gpt-5-nano + image)
+    def vision_model(self) -> VisionModel | None: ...  # reverse_crocodile (gpt-6-luna + image)
 
     @property
     def memory(self) -> Memory: ...

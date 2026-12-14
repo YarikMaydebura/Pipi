@@ -1,9 +1,9 @@
-"""gpt-5-nano with image input, for Reverse Crocodile (docs/GAMES.md §3.5).
+"""gpt-6-luna with image input, for Reverse Crocodile (docs/GAMES.md §3.5).
 
 ``VisionModel`` is the interface (real: ``OpenAIVisionModel``, fake:
 ``fakes.FakeVisionModel``): one system prompt, one short text and ONE JPEG in, the raw JSON
 text out. Timeouts, retries and fallbacks are the caller's job (the game). The model name
-comes from config (``models.dialogue``: gpt-5-nano is the only model allowed for vision).
+comes from config (``models.dialogue``: gpt-6-luna is the only model allowed for vision).
 
 Privacy: the image is put into the request as a base64 data URL and nowhere else; it is never
 logged. Errors are reported without the request (``resilience.describe_error``).
@@ -47,7 +47,7 @@ def image_messages(
 
 
 class OpenAIVisionModel:
-    """gpt-5-nano via Chat Completions in JSON mode, with one image (no ``temperature``)."""
+    """gpt-6-luna via Chat Completions in JSON mode, with one image (no ``temperature``)."""
 
     def __init__(
         self,

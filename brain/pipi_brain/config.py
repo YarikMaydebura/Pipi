@@ -36,7 +36,7 @@ from pydantic import (
 
 # Hard constraint from the course: these are the ONLY models we may call.
 ALLOWED_MODELS: Mapping[str, frozenset[str]] = {
-    "dialogue": frozenset({"gpt-5-nano"}),
+    "dialogue": frozenset({"gpt-6-luna"}),
     "stt": frozenset({"gpt-4o-mini-transcribe"}),
     "tts": frozenset({"gpt-4o-mini-tts"}),
 }
@@ -163,7 +163,9 @@ class CuesConfig(_Section):
     transition_animation: bool
 
 
-ReasoningEffort = Literal["minimal", "low", "medium", "high"]
+# gpt-6-luna (Dec 13: gpt-5-nano was retired, the course moved to gpt-6-luna) rejects "minimal";
+# these are the values it accepts.
+ReasoningEffort = Literal["none", "low", "medium", "high", "xhigh"]
 
 
 class PersonaConfig(_Section):
@@ -177,7 +179,7 @@ class DialogueConfig(_Section):
     personas_file: Path
     lines_file: Path
     prompts_dir: Path
-    reasoning_effort: ReasoningEffort  # gpt-5-nano is a reasoning model: lowest = fastest
+    reasoning_effort: ReasoningEffort  # gpt-6-luna is a reasoning model: lowest = fastest
     max_output_tokens: int = Field(ge=64, le=8000)  # includes the model's reasoning tokens
     history_turns: int = Field(ge=0, le=50)  # recent turns sent as context
     llm_retries: int = Field(ge=0, le=3)  # extra attempts after invalid JSON / error

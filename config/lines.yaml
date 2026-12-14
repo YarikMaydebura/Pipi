@@ -281,7 +281,7 @@ lines:
     default: "Hop! Back on your screen! {moment} Good luck with the questions."
 
   # --- Reverse Crocodile, "you act, I guess" (games/reverse_crocodile.py). {guess} = what
-  # gpt-5-nano saw, a short noun phrase ("swimming", "a cat"); lines with {guess} are never
+  # gpt-6-luna saw, a short noun phrase ("swimming", "a cat"); lines with {guess} are never
   # pre-warmed. The guess lines rotate so Pipi does not sound the same every time. ---
   reverse_croc_rules:
     default: "Your turn! Think of something and act it out, no talking. I'll try to guess!"

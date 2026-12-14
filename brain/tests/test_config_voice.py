@@ -19,7 +19,7 @@ def _write(path: Path, text: str) -> Path:
 
 def test_m1_defaults_from_base() -> None:
     app = load_config(CONFIG_DIR / "dev.yaml").app
-    assert app.dialogue.reasoning_effort == "minimal"
+    assert app.dialogue.reasoning_effort == "low"
     assert app.dialogue.llm_retries == 1
     assert app.audio.sample_rate == 16000
     assert app.audio.frame_samples == 512

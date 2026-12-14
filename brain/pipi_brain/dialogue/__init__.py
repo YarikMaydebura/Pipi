@@ -1,1 +1,1 @@
-"""Dialogue: LLM calls (gpt-5-nano), prompt building, validated JSON output schemas. M1."""
+"""Dialogue: LLM calls (gpt-6-luna), prompt building, validated JSON output schemas. M1."""

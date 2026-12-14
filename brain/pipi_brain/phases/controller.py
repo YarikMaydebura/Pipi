@@ -94,7 +94,7 @@ class SessionDeps:
     bang_detector: BangDetector | None = None  # quick-draw duel; None = typed / slow motion
     blink_detector: BlinkDetector | None = None  # staring contest; None = pretend mode
     snapshot_camera: SnapshotCamera | None = None  # reverse_crocodile; None = not offered
-    vision_model: VisionModel | None = None  # reverse_crocodile (gpt-5-nano); None = not offered
+    vision_model: VisionModel | None = None  # reverse_crocodile (gpt-6-luna); None = not offered
     rng: random.Random | None = None  # games' randomness; tests pass a seeded one
     barge_in: BargeInListener | None = None  # the microphone while Pipi speaks; None = typed
 

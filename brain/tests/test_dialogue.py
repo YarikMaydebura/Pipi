@@ -152,7 +152,7 @@ def test_broken_content_files_raise_config_error(tmp_path: Path) -> None:
         personas_file=tmp_path / "personas.yaml",
         lines_file=tmp_path / "lines.yaml",
         prompts_dir=tmp_path / "prompts",
-        reasoning_effort="minimal",
+        reasoning_effort="low",
         max_output_tokens=800,
         history_turns=6,
         llm_retries=1,
@@ -266,12 +266,12 @@ def _fake_client(content: str | None) -> Any:
 async def test_openai_chat_model_sends_reasoning_settings_and_no_temperature() -> None:
     client, completions = _fake_client(VALID)
     model = OpenAIChatModel(
-        client, model="gpt-5-nano", reasoning_effort="minimal", max_output_tokens=800
+        client, model="gpt-6-luna", reasoning_effort="low", max_output_tokens=800
     )
     assert await model.complete_json([{"role": "user", "content": "hi"}]) == VALID
     sent = completions.kwargs
-    assert sent["model"] == "gpt-5-nano"
-    assert sent["reasoning_effort"] == "minimal"
+    assert sent["model"] == "gpt-6-luna"
+    assert sent["reasoning_effort"] == "low"
     assert sent["response_format"] == {"type": "json_object"}
     assert sent["max_completion_tokens"] == 800
     assert "temperature" not in sent
@@ -280,7 +280,7 @@ async def test_openai_chat_model_sends_reasoning_settings_and_no_temperature() -
 async def test_openai_chat_model_rejects_empty_answer() -> None:
     client, _ = _fake_client(None)
     model = OpenAIChatModel(
-        client, model="gpt-5-nano", reasoning_effort="minimal", max_output_tokens=800
+        client, model="gpt-6-luna", reasoning_effort="low", max_output_tokens=800
     )
     with pytest.raises(LlmError, match="empty answer"):
         await model.complete_json([])

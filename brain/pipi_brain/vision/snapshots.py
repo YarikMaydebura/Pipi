@@ -6,7 +6,7 @@ newest webcam frame as bytes, ``close()`` releases the camera. The real one
 ``fakes.FakeSnapshotCamera``.
 
 Privacy (CLAUDE.md): the JPEG exists in memory only. Nothing here writes it to disk or logs
-it; the game sends it to gpt-5-nano (the only place it ever goes) and then drops it.
+it; the game sends it to gpt-6-luna (the only place it ever goes) and then drops it.
 """
 
 from __future__ import annotations

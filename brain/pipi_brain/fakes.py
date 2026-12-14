@@ -515,7 +515,7 @@ class FakeSnapshotCamera:
 
 @dataclass
 class FakeVisionModel:
-    """gpt-5-nano with an image, scripted: one answer per call (raw JSON text, an exception,
+    """gpt-6-luna with an image, scripted: one answer per call (raw JSON text, an exception,
     or ``HANG`` = never answers); then ``default``. Records every call (prompt, text, image)."""
 
     HANG = "<hang>"

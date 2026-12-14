@@ -1,4 +1,4 @@
-"""Reverse Crocodile's vision parts: webcam JPEG snapshots and gpt-5-nano with an image.
+"""Reverse Crocodile's vision parts: webcam JPEG snapshots and gpt-6-luna with an image.
 
 No real webcam and no network: a scripted frame source and a fake OpenAI client.
 """
@@ -93,7 +93,7 @@ async def test_a_camera_that_cannot_open_is_a_snapshot_error() -> None:
     await camera.close()
 
 
-# --- gpt-5-nano with an image ---------------------------------------------------------------------
+# --- gpt-6-luna with an image ---------------------------------------------------------------------
 
 
 class _FakeCompletions:
@@ -111,7 +111,7 @@ def _model(content: str | None) -> tuple[OpenAIVisionModel, _FakeCompletions]:
     completions = _FakeCompletions(content)
     client: Any = SimpleNamespace(chat=SimpleNamespace(completions=completions))
     model = OpenAIVisionModel(
-        client, model="gpt-5-nano", reasoning_effort="minimal", max_output_tokens=400
+        client, model="gpt-6-luna", reasoning_effort="low", max_output_tokens=400
     )
     return model, completions
 
@@ -134,8 +134,8 @@ async def test_openai_vision_model_sends_gpt5_nano_json_mode_and_the_image() -> 
 
     assert answer == '{"guess": "a cat", "confidence": 0.7}'
     sent = completions.kwargs
-    assert sent["model"] == "gpt-5-nano"
-    assert sent["reasoning_effort"] == "minimal"
+    assert sent["model"] == "gpt-6-luna"
+    assert sent["reasoning_effort"] == "low"
     assert sent["response_format"] == {"type": "json_object"}
     assert sent["max_completion_tokens"] == 400
     assert "temperature" not in sent

@@ -1,4 +1,4 @@
-"""LLM dialogue turn: gpt-5-nano -> validated JSON, with retry and a scripted fallback.
+"""LLM dialogue turn: gpt-6-luna -> validated JSON, with retry and a scripted fallback.
 
 ``ChatModel`` is the interface (real: :class:`OpenAIChatModel`, fake: ``fakes.FakeChatModel``).
 :class:`DialogueEngine` adds the robustness rules from docs/SYSTEM_DESIGN.md 4.4:
@@ -35,11 +35,11 @@ class ChatModel(Protocol):
 
 
 class OpenAIChatModel:
-    """gpt-5-nano via Chat Completions in JSON mode.
+    """gpt-6-luna via Chat Completions in JSON mode.
 
-    gpt-5-nano is a reasoning model: it rejects ``temperature``, so we do not send it, and we
-    use the reasoning effort from config (``minimal`` = fastest). ``max_completion_tokens``
-    includes the hidden reasoning tokens.
+    gpt-6-luna is a reasoning model: it rejects ``temperature``, so we do not send it, and we
+    use the reasoning effort from config (``low`` = fastest for gpt-6-luna).
+    ``max_completion_tokens`` includes the hidden reasoning tokens.
     """
 
     def __init__(

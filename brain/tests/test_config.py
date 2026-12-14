@@ -24,7 +24,7 @@ def test_dev_overrides_base_but_keeps_other_defaults() -> None:
     app = load_config(CONFIG_DIR / "dev.yaml").app
     assert app.timers.focus_s == 30  # from dev.yaml
     assert app.timers.silence_reprompt_s == 12  # inherited from base.yaml
-    assert app.models.dialogue == "gpt-5-nano"
+    assert app.models.dialogue == "gpt-6-luna"
 
 
 def test_study_uses_fixed_four_minute_focus_and_real_robot() -> None:

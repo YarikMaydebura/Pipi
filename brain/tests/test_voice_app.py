@@ -76,7 +76,7 @@ async def test_full_typed_session_writes_a_complete_log(dev_config: LoadedConfig
     start = events[0]["data"]
     assert start["config_hash"] == dev_config.config_hash
     assert start["persona"] == "cheerful" and start["input"] == "typed"
-    assert start["models"]["dialogue"] == "gpt-5-nano"
+    assert start["models"]["dialogue"] == "gpt-6-luna"
     assert start["cue_checklist"]["same_voice"] is True
     assert summary["end_reason"] == "completed" and summary["user_turns"] == 1
     assert json.loads((folder / "memory.json").read_text("utf-8"))["name"] == "Lena"

@@ -80,7 +80,7 @@ class PhaseContext:
     bang_detector: BangDetector | None = None  # quick-draw duel; None = typed / slow motion
     blink_detector: BlinkDetector | None = None  # staring contest (webcam); None = pretend
     snapshot_camera: SnapshotCamera | None = None  # reverse_crocodile; None = not offered
-    vision_model: VisionModel | None = None  # reverse_crocodile (gpt-5-nano); None = not offered
+    vision_model: VisionModel | None = None  # reverse_crocodile (gpt-6-luna); None = not offered
     # True from the moment the participant's input arrives until Pipi's answer to it is spoken
     # (conversation.listen / reply); a phase time limit lets that exchange finish (until()).
     turn_open: bool = False

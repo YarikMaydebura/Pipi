@@ -11,7 +11,7 @@ One round, in plain words:
 3. Pipi announces who won the round and lets go of the held pose. Best of ``rounds`` (draws
    and rounds without an answer give no point).
 
-Mode ``camera`` (the robot reads the arms with ``gpt-5-nano`` from webcam frames) is not built
+Mode ``camera`` (the robot reads the arms with ``gpt-6-luna`` from webcam frames) is not built
 yet: until then the game always plays by voice and logs that as ``game_fallback``.
 """
 
